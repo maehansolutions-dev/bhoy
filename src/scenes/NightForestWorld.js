@@ -59,13 +59,13 @@ export class NightForestWorld {
   }
 
   _setupAtmosphere() {
-    this.scene.background = new THREE.Color(0x040812);
-    this.scene.fog = new THREE.FogExp2(0x060b16, 0.013);
+    this.scene.background = new THREE.Color(0x02050b);
+    this.scene.fog = new THREE.FogExp2(0x040710, 0.015);
 
-    const hemi = new THREE.HemisphereLight(0x3a5580, 0x0d1510, 0.8);
+    const hemi = new THREE.HemisphereLight(0x2b3f60, 0x090e0b, 0.38);
     this.scene.add(hemi);
 
-    const moonLight = new THREE.DirectionalLight(0x94bbf0, 1.1);
+    const moonLight = new THREE.DirectionalLight(0x7fa2d6, 0.52);
     moonLight.position.set(60, 120, -200);
     this.scene.add(moonLight);
   }
@@ -100,45 +100,95 @@ export class NightForestWorld {
     this.scene.add(moon);
   }
 
-  _createRoadTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
+  _createRoadTextures() {
+    const colorCanvas = document.createElement('canvas');
+    colorCanvas.width = 512;
+    colorCanvas.height = 512;
+    const ctx = colorCanvas.getContext('2d');
+
+    const bumpCanvas = document.createElement('canvas');
+    bumpCanvas.width = 512;
+    bumpCanvas.height = 512;
+    const bctx = bumpCanvas.getContext('2d');
 
     // Deep dark pitch-black asphalt
     ctx.fillStyle = '#0c0e12';
     ctx.fillRect(0, 0, 512, 512);
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, 512, 512);
 
-    // Subtle dark gravel/asphalt grain
-    for (let i = 0; i < 9000; i++) {
+    // Coarse asphalt aggregate & pebble roughness
+    for (let i = 0; i < 22000; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
-      const v = 10 + Math.floor(Math.random() * 24);
+      const sz = Math.random() > 0.8 ? 3 : 2;
+      const v = 8 + Math.floor(Math.random() * 32);
       ctx.fillStyle = `rgb(${v},${v + 1},${v + 3})`;
-      ctx.fillRect(x, y, 2, 2);
+      ctx.fillRect(x, y, sz, sz);
+
+      const bv = 70 + Math.floor(Math.random() * 145);
+      bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bctx.fillRect(x, y, sz, sz);
+    }
+
+    // Subtle dark cracks & patched tar seams
+    ctx.strokeStyle = 'rgba(4, 5, 8, 0.75)';
+    bctx.strokeStyle = 'rgb(20, 20, 20)';
+    for (let c = 0; c < 10; c++) {
+      let cx = 40 + Math.random() * 432;
+      let cy = Math.random() * 512;
+      ctx.lineWidth = 1.5;
+      bctx.lineWidth = 2.2;
+      ctx.beginPath();
+      bctx.beginPath();
+      ctx.moveTo(cx, cy);
+      bctx.moveTo(cx, cy);
+      for (let s = 0; s < 6; s++) {
+        cx += (Math.random() - 0.5) * 32;
+        cy += (Math.random() - 0.5) * 48;
+        ctx.lineTo(cx, cy);
+        bctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+      bctx.stroke();
     }
 
     // Subtle darker tire-wear tracks in both lanes
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     ctx.fillRect(105, 0, 48, 512);
     ctx.fillRect(359, 0, 48, 512);
 
+    // Worn gravelly edges
+    for (let i = 0; i < 1800; i++) {
+      const sideX = Math.random() > 0.5 ? Math.random() * 24 : 488 + Math.random() * 24;
+      const y = Math.random() * 512;
+      ctx.fillStyle = 'rgba(32, 30, 26, 0.65)';
+      ctx.fillRect(sideX, y, 3, 3);
+      bctx.fillStyle = 'rgb(190, 190, 190)';
+      bctx.fillRect(sideX, y, 3, 3);
+    }
+
     // Crisp white solid edge lines
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.82)';
+    ctx.fillStyle = 'rgba(220, 226, 234, 0.76)';
     ctx.fillRect(24, 0, 10, 512);
     ctx.fillRect(478, 0, 10, 512);
 
     // Crisp dashed center line (amber-white road paint)
-    ctx.fillStyle = 'rgba(245, 208, 110, 0.9)';
+    ctx.fillStyle = 'rgba(240, 200, 105, 0.85)';
     ctx.fillRect(250, 32, 12, 200);
     ctx.fillRect(250, 288, 12, 200);
 
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 8;
-    return tex;
+    const map = new THREE.CanvasTexture(colorCanvas);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = 8;
+
+    const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+    bumpMap.wrapS = THREE.RepeatWrapping;
+    bumpMap.wrapT = THREE.RepeatWrapping;
+    bumpMap.anisotropy = 8;
+
+    return { map, bumpMap };
   }
 
   _buildGroundAndRoad() {
@@ -183,10 +233,13 @@ export class NightForestWorld {
     roadGeo.setIndex(indices);
     roadGeo.computeVertexNormals();
 
+    const roadTextures = this._createRoadTextures();
     const roadMat = new THREE.MeshStandardMaterial({
-      map: this._createRoadTexture(),
-      roughness: 0.72,
-      metalness: 0.08,
+      map: roadTextures.map,
+      bumpMap: roadTextures.bumpMap,
+      bumpScale: 0.085,
+      roughness: 0.94,
+      metalness: 0.02,
     });
 
     const roadMesh = new THREE.Mesh(roadGeo, roadMat);
