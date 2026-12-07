@@ -1,0 +1,202 @@
+/**
+ * Unified input controller supporting:
+ * - On-screen virtual joystick (mouse & touch)
+ * - Physical Gamepad / Joystick (Gamepad API)
+ * - Keyboard (WASD / Arrow keys + Shift to run)
+ * - First-person eye look (Pointer Lock + Drag + Touch)
+ */
+export class JoystickController {
+  constructor(canvas, joystickBase, joystickKnob, runHoldBtn) {
+    this.canvas = canvas;
+    this.joystickBase = joystickBase;
+    this.joystickKnob = joystickKnob;
+    this.runHoldBtn = runHoldBtn;
+
+    this.keys = new Set();
+    this.virtualVec = { x: 0, y: 0 };
+    this.lookDelta = { x: 0, y: 0 };
+    this.runButtonHeld = false;
+
+    this.activePointerId = null;
+    this.lookPointerId = null;
+    this.lastLookPos = { x: 0, y: 0 };
+    this.maxRadius = 42;
+
+    this.onToggleLight = null;
+
+    this._bindEvents();
+  }
+
+  _bindEvents() {
+    window.addEventListener('keydown', (e) => {
+      this.keys.add(e.code);
+      if (e.code === 'KeyF' && !e.repeat && this.onToggleLight) {
+        this.onToggleLight();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+
+    // Virtual Joystick pointer events
+    this.joystickBase.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.activePointerId = e.pointerId;
+      this.joystickBase.setPointerCapture(e.pointerId);
+      this._updateVirtualStick(e.clientX, e.clientY);
+    });
+
+    this.joystickBase.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this.activePointerId) return;
+      this._updateVirtualStick(e.clientX, e.clientY);
+    });
+
+    const resetStick = (e) => {
+      if (e.pointerId !== this.activePointerId) return;
+      this.activePointerId = null;
+      this.virtualVec.x = 0;
+      this.virtualVec.y = 0;
+      this.joystickKnob.style.transform = 'translate(0px, 0px)';
+    };
+
+    this.joystickBase.addEventListener('pointerup', resetStick);
+    this.joystickBase.addEventListener('pointercancel', resetStick);
+
+    // Run Hold button
+    if (this.runHoldBtn) {
+      this.runHoldBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.runButtonHeld = true;
+        this.runHoldBtn.classList.add('active');
+      });
+      const releaseRun = () => {
+        this.runButtonHeld = false;
+        this.runHoldBtn.classList.remove('active');
+      };
+      this.runHoldBtn.addEventListener('pointerup', releaseRun);
+      this.runHoldBtn.addEventListener('pointerleave', releaseRun);
+      this.runHoldBtn.addEventListener('pointercancel', releaseRun);
+    }
+
+    // First-person look: pointer lock + drag fallback
+    this.canvas.addEventListener('click', () => {
+      if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
+        this.canvas.requestPointerLock();
+      }
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === this.canvas) {
+        this.lookDelta.x += e.movementX;
+        this.lookDelta.y += e.movementY;
+      }
+    });
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (document.pointerLockElement === this.canvas) return;
+      this.lookPointerId = e.pointerId;
+      this.lastLookPos = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this.lookPointerId) return;
+      const dx = e.clientX - this.lastLookPos.x;
+      const dy = e.clientY - this.lastLookPos.y;
+      this.lastLookPos = { x: e.clientX, y: e.clientY };
+      this.lookDelta.x += dx * 1.4;
+      this.lookDelta.y += dy * 1.4;
+    });
+
+    const endLook = (e) => {
+      if (e.pointerId === this.lookPointerId) {
+        this.lookPointerId = null;
+      }
+    };
+    window.addEventListener('pointerup', endLook);
+    window.addEventListener('pointercancel', endLook);
+  }
+
+  _updateVirtualStick(clientX, clientY) {
+    const rect = this.joystickBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+
+    const dist = Math.hypot(dx, dy);
+    if (dist > this.maxRadius) {
+      dx = (dx / dist) * this.maxRadius;
+      dy = (dy / dist) * this.maxRadius;
+    }
+
+    this.joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    this.virtualVec.x = dx / this.maxRadius;
+    this.virtualVec.y = -dy / this.maxRadius; // up is positive forward
+  }
+
+  _readGamepad() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const pad of pads) {
+      if (!pad) continue;
+      const deadzone = 0.15;
+      const lx = Math.abs(pad.axes[0] || 0) > deadzone ? pad.axes[0] : 0;
+      const ly = Math.abs(pad.axes[1] || 0) > deadzone ? -(pad.axes[1]) : 0;
+      const rx = Math.abs(pad.axes[2] || 0) > deadzone ? pad.axes[2] : 0;
+      const ry = Math.abs(pad.axes[3] || 0) > deadzone ? pad.axes[3] : 0;
+      const runBtn = Boolean(pad.buttons[0]?.pressed || pad.buttons[6]?.pressed || pad.buttons[10]?.pressed);
+      return { lx, ly, rx, ry, runBtn };
+    }
+    return null;
+  }
+
+  consumeLookDelta() {
+    const gp = this._readGamepad();
+    const gpLookX = gp ? gp.rx * 14 : 0;
+    const gpLookY = gp ? gp.ry * 10 : 0;
+
+    const out = {
+      x: this.lookDelta.x + gpLookX,
+      y: this.lookDelta.y + gpLookY,
+    };
+    this.lookDelta.x = 0;
+    this.lookDelta.y = 0;
+    return out;
+  }
+
+  getMovement() {
+    let kbX = 0;
+    let kbY = 0;
+
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) kbY += 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) kbY -= 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) kbX -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) kbX += 1;
+
+    const kbLen = Math.hypot(kbX, kbY);
+    if (kbLen > 1) {
+      kbX /= kbLen;
+      kbY /= kbLen;
+    }
+
+    const gp = this._readGamepad();
+    const gpX = gp ? gp.lx : 0;
+    const gpY = gp ? gp.ly : 0;
+
+    const moveX = Math.max(-1, Math.min(1, kbX + this.virtualVec.x + gpX));
+    const moveY = Math.max(-1, Math.min(1, kbY + this.virtualVec.y + gpY));
+    const magnitude = Math.min(1, Math.hypot(moveX, moveY));
+
+    const shiftHeld = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const stickRun = Math.hypot(this.virtualVec.x, this.virtualVec.y) > 0.78 || (gp && Math.hypot(gpX, gpY) > 0.82);
+    const isRunning = magnitude > 0.1 && (shiftHeld || this.runButtonHeld || (gp && gp.runBtn) || stickRun);
+
+    return {
+      moveX,
+      moveY,
+      magnitude,
+      isRunning,
+    };
+  }
+}

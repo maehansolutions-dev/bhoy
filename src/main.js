@@ -1,0 +1,383 @@
+import * as THREE from 'three';
+import { AudioManager } from './audio/AudioManager.js';
+import { JoystickController } from './controls/JoystickController.js';
+import {
+  NightForestWorld,
+  ROAD_LENGTH,
+  GATE_Z,
+  MANSION_Z,
+  MANSION_OFFSET_X,
+  getRoadCenterX,
+} from './scenes/NightForestWorld.js';
+import { CutscenePlayer } from './ui/CutscenePlayer.js';
+
+const STATE = {
+  LOADING: 'LOADING',
+  INTRO: 'INTRO',
+  DRIVING: 'DRIVING',
+  CUTSCENE: 'CUTSCENE',
+  ON_FOOT: 'ON_FOOT',
+};
+
+class HorrorGame {
+  constructor() {
+    this.state = STATE.LOADING;
+
+    // DOM references
+    this.canvas = document.getElementById('game-canvas');
+    this.loadingOverlay = document.getElementById('loading-overlay');
+    this.loadingStatus = document.getElementById('loading-status');
+    this.loadingBarFill = document.getElementById('loading-bar-fill');
+
+    this.introOverlay = document.getElementById('intro-overlay');
+    this.startRideBtn = document.getElementById('start-ride-btn');
+
+    this.hud = document.getElementById('hud');
+    this.hudPhaseLabel = document.getElementById('hud-phase-label');
+    this.hudObjective = document.getElementById('hud-objective');
+    this.rideTelemetry = document.getElementById('ride-telemetry');
+    this.footTelemetry = document.getElementById('foot-telemetry');
+    this.hudSpeed = document.getElementById('hud-speed');
+    this.hudEta = document.getElementById('hud-eta');
+    this.hudDist = document.getElementById('hud-dist');
+    this.hudStance = document.getElementById('hud-stance');
+    this.staminaFill = document.getElementById('stamina-fill');
+    this.joystickLabel = document.getElementById('joystick-label');
+    this.controlsHint = document.getElementById('controls-hint');
+
+    this.fastForwardBtn = document.getElementById('fast-forward-btn');
+    this.headlightBtn = document.getElementById('headlight-btn');
+    this.flashlightBtn = document.getElementById('flashlight-btn');
+    this.runHoldBtn = document.getElementById('run-hold-btn');
+
+    // Three.js core
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1400);
+
+    this.audio = new AudioManager();
+    this.controls = new JoystickController(
+      this.canvas,
+      document.getElementById('joystick-base'),
+      document.getElementById('joystick-knob'),
+      this.runHoldBtn
+    );
+
+    this.cutscene = new CutscenePlayer(
+      document.getElementById('cutscene-overlay'),
+      document.getElementById('cutscene-video'),
+      document.getElementById('cutscene-canvas'),
+      document.getElementById('cutscene-subtitle'),
+      document.getElementById('skip-cutscene-btn')
+    );
+
+    this.world = new NightForestWorld(this.scene, (pct, msg) => {
+      this.loadingBarFill.style.width = `${pct}%`;
+      this.loadingStatus.textContent = msg;
+    });
+
+    // Gameplay state
+    this.scooterPos = new THREE.Vector3(0, 0, 0);
+    this.scooterSpeed = 0; // m/s (~20 m/s = 120s for 2400m)
+    this.scooterYaw = 0;
+    this.scooterSteerOffset = 0;
+    this.headlightOn = true;
+
+    this.playerPos = new THREE.Vector3(0, 1.65, GATE_Z - 4);
+    this.playerYaw = 0;
+    this.playerPitch = 0;
+    this.lookYawOffset = 0;
+    this.lookPitchOffset = 0;
+    this.stamina = 100;
+    this.bobTimer = 0;
+    this.flashlightOn = true;
+
+    this.lastTime = performance.now();
+
+    this._bindUI();
+    this._init();
+  }
+
+  _bindUI() {
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    this.startRideBtn.addEventListener('click', async () => {
+      await this.audio.unlockAndStartAmbience();
+      this.introOverlay.classList.remove('active');
+      this._enterDrivingPhase();
+    });
+
+    this.fastForwardBtn.addEventListener('click', () => {
+      if (this.state !== STATE.DRIVING) return;
+      this.scooterPos.z = GATE_Z + 95;
+      this.scooterPos.x = getRoadCenterX(this.scooterPos.z);
+      this.scooterSteerOffset = 0;
+    });
+
+    const toggleLight = () => {
+      if (this.state === STATE.DRIVING) {
+        this.headlightOn = !this.headlightOn;
+        this.world.setHeadlightEnabled(this.headlightOn);
+        this.headlightBtn.textContent = `LIGHT [F]: ${this.headlightOn ? 'ON' : 'OFF'}`;
+      } else if (this.state === STATE.ON_FOOT) {
+        this.flashlightOn = !this.flashlightOn;
+        this.world.setFlashlightEnabled(this.flashlightOn);
+        this.flashlightBtn.textContent = `Flashlight [F]: ${this.flashlightOn ? 'ON' : 'OFF'}`;
+        this.headlightBtn.textContent = `LIGHT [F]: ${this.flashlightOn ? 'ON' : 'OFF'}`;
+      }
+    };
+
+    this.controls.onToggleLight = toggleLight;
+    this.headlightBtn.addEventListener('click', toggleLight);
+    this.flashlightBtn.addEventListener('click', toggleLight);
+  }
+
+  async _init() {
+    try {
+      await this.world.build();
+      this.world.attachFlashlightToCamera(this.camera);
+      this.world.setFlashlightEnabled(false);
+
+      this.loadingOverlay.classList.remove('active');
+      this.introOverlay.classList.add('active');
+      this.state = STATE.INTRO;
+
+      // Position camera for subtle background preview behind intro
+      this.camera.position.set(0, 1.5, 2.2);
+      this.camera.lookAt(0, 1.2, -30);
+
+      requestAnimationFrame((t) => this._loop(t));
+    } catch (err) {
+      console.error(err);
+      this.loadingStatus.textContent = `Error loading assets: ${err.message}`;
+    }
+  }
+
+  _enterDrivingPhase() {
+    this.state = STATE.DRIVING;
+    this.scooterPos.set(getRoadCenterX(0), 0, 0);
+    this.scooterSpeed = 12;
+    this.scooterSteerOffset = 0;
+    this.lookYawOffset = 0;
+    this.lookPitchOffset = 0;
+
+    this.hud.classList.remove('hidden');
+    this.rideTelemetry.classList.remove('hidden');
+    this.footTelemetry.classList.add('hidden');
+    this.runHoldBtn.classList.add('hidden');
+
+    this.hudPhaseLabel.textContent = 'Riding Vespa to Plot No 6';
+    this.hudObjective.textContent = 'Follow the forest road to Plot No 6, Mirzapur (~2 min ride)';
+    this.joystickLabel.textContent = 'JOYSTICK: STEER / THROTTLE';
+    this.controlsHint.textContent = 'W/S or Joystick: Speed • A/D: Steer • Mouse: Look • F: Headlight';
+
+    this.world.setHeadlightEnabled(this.headlightOn);
+    this.world.setFlashlightEnabled(false);
+    if (this.world.scooterMesh) this.world.scooterMesh.visible = false;
+    this.audio.startScooterEngine();
+  }
+
+  _enterCutscenePhase() {
+    this.state = STATE.CUTSCENE;
+    this.hud.classList.add('hidden');
+    this.audio.stopScooterEngine();
+    this.audio.playArrivalSting();
+
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+
+    // Frame the real 3D mansion & gate on Sneha's left from her stopped Vespa position
+    const gateCx = getRoadCenterX(GATE_Z);
+    this.camera.position.set(gateCx - 2.5, 1.65, this.scooterPos.z);
+    this.camera.lookAt(gateCx + MANSION_OFFSET_X, 6.5, MANSION_Z);
+
+    this.cutscene.playArrivalCutscene(() => {
+      this._enterOnFootPhase();
+    });
+  }
+
+  _enterOnFootPhase() {
+    this.state = STATE.ON_FOOT;
+
+    // Park the Vespa neatly on the left shoulder near the Plot No 6 gate
+    const gateCx = getRoadCenterX(GATE_Z);
+    this.world.scooterGroup.position.set(gateCx - 3.6, 0, MANSION_Z + 5.5);
+    this.world.scooterGroup.rotation.set(0, 0.35, 0);
+    if (this.world.scooterMesh) this.world.scooterMesh.visible = true;
+    this.world.setHeadlightEnabled(false);
+
+    // Place Sneha inside the left-side gate facing the mansion on her left (+yaw = -X)
+    this.playerPos.set(gateCx - 9.5, 1.65, MANSION_Z);
+    this.playerYaw = Math.PI / 2;
+    this.playerPitch = 0.04;
+    this.stamina = 100;
+
+    this.world.setFlashlightEnabled(this.flashlightOn);
+
+    this.hud.classList.remove('hidden');
+    this.rideTelemetry.classList.add('hidden');
+    this.footTelemetry.classList.remove('hidden');
+    this.runHoldBtn.classList.remove('hidden');
+
+    this.hudPhaseLabel.textContent = 'On Foot — Plot No 6 Grounds';
+    this.hudObjective.textContent = 'Explore the Plot No 6 property and approach the old mansion';
+    this.joystickLabel.textContent = 'JOYSTICK: WALK (INNER) / RUN (OUTER)';
+    this.controlsHint.textContent = 'Joystick / WASD: Walk • Outer Ring / Shift: Run • Mouse: Look • F: Flashlight';
+  }
+
+  _updateDriving(dt) {
+    const input = this.controls.getMovement();
+    const look = this.controls.consumeLookDelta();
+
+    // Cruise target is ~20 m/s so 2400m takes ~120s (2 minutes)
+    const nearGateZone = this.scooterPos.z <= MANSION_Z + 28;
+    let targetSpeed = 20 + input.moveY * 10;
+    if (nearGateZone && input.moveY < -0.15) {
+      targetSpeed = 0; // Allow full brake to stop in front of the gate
+    }
+    const minSpeed = nearGateZone ? 0 : 6;
+    const clampedTarget = Math.max(minSpeed, Math.min(30, targetSpeed));
+    this.scooterSpeed += (clampedTarget - this.scooterSpeed) * Math.min(1, dt * (nearGateZone && targetSpeed === 0 ? 4.5 : 2.5));
+
+    if (this.scooterPos.z <= GATE_Z + 45 && this.scooterPos.z > MANSION_Z + 12) {
+      this.hudObjective.textContent = 'Plot No 6 is on your left — Slow down & stop in front of the gate';
+    }
+
+    // Lateral steering relative to road center
+    this.scooterSteerOffset += input.moveX * 6.2 * dt;
+    // Gentle self-centering if off shoulder
+    if (Math.abs(this.scooterSteerOffset) > 3.2) {
+      this.scooterSteerOffset *= 1 - Math.min(1, dt * 2.2);
+    }
+    this.scooterSteerOffset = Math.max(-3.6, Math.min(3.6, this.scooterSteerOffset));
+
+    // Advance along -Z
+    const prevZ = this.scooterPos.z;
+    this.scooterPos.z -= this.scooterSpeed * dt;
+    const roadX = getRoadCenterX(this.scooterPos.z);
+    const prevRoadX = getRoadCenterX(prevZ);
+    const roadSlopeX = (roadX - prevRoadX) / Math.min(-0.001, this.scooterPos.z - prevZ);
+
+    this.scooterPos.x = roadX + this.scooterSteerOffset;
+    const targetYaw = Math.atan(roadSlopeX) - input.moveX * 0.14;
+    this.scooterYaw += (targetYaw - this.scooterYaw) * Math.min(1, dt * 6);
+
+    // Position scooter in world
+    this.world.scooterGroup.position.copy(this.scooterPos);
+    this.world.scooterGroup.rotation.set(0, this.scooterYaw, -input.moveX * 0.09);
+
+    // First-person eye view on the Vespa
+    this.lookYawOffset = Math.max(-1.0, Math.min(1.0, this.lookYawOffset - look.x * 0.0022));
+    this.lookPitchOffset = Math.max(-0.45, Math.min(0.45, this.lookPitchOffset - look.y * 0.0022));
+    // Gently recenter glance when not actively moving mouse
+    this.lookYawOffset *= 1 - Math.min(1, dt * 0.6);
+
+    const vib = Math.sin(performance.now() * 0.045) * 0.006 * (this.scooterSpeed / 20);
+    const eyeLocal = new THREE.Vector3(0, 1.46 + vib, 0.22);
+    eyeLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.scooterYaw);
+
+    this.camera.position.copy(this.scooterPos).add(eyeLocal);
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.y = this.scooterYaw + this.lookYawOffset;
+    this.camera.rotation.x = -0.05 + this.lookPitchOffset;
+    this.camera.rotation.z = -input.moveX * 0.05;
+
+    // Audio & HUD telemetry
+    this.audio.updateScooterEngine(this.scooterSpeed / 22);
+    const remaining = Math.max(0, Math.round(this.scooterPos.z - MANSION_Z));
+    const etaSec = Math.ceil(remaining / Math.max(1, this.scooterSpeed));
+    const mins = String(Math.floor(etaSec / 60)).padStart(2, '0');
+    const secs = String(etaSec % 60).padStart(2, '0');
+
+    this.hudSpeed.textContent = String(Math.round(this.scooterSpeed * 3.6));
+    this.hudDist.textContent = String(remaining);
+    this.hudEta.textContent = `${mins}:${secs}`;
+
+    const inFrontOfGate = this.scooterPos.z <= MANSION_Z + 10 && this.scooterPos.z >= MANSION_Z - 10;
+    if ((inFrontOfGate && this.scooterSpeed < 3.5) || this.scooterPos.z <= MANSION_Z - 4) {
+      this.scooterSpeed = 0;
+      this.audio.updateScooterEngine(0);
+      this._enterCutscenePhase();
+    }
+  }
+
+  _updateOnFoot(dt) {
+    const input = this.controls.getMovement();
+    const look = this.controls.consumeLookDelta();
+
+    this.playerYaw -= look.x * 0.0026;
+    this.playerPitch = Math.max(-1.15, Math.min(1.15, this.playerPitch - look.y * 0.0024));
+
+    const isMoving = input.magnitude > 0.08;
+    const wantsRun = input.isRunning && this.stamina > 2;
+    const speed = !isMoving ? 0 : wantsRun ? 7.2 : 3.6;
+
+    if (wantsRun && isMoving) {
+      this.stamina = Math.max(0, this.stamina - 22 * dt);
+    } else {
+      this.stamina = Math.min(100, this.stamina + 16 * dt);
+    }
+
+    if (isMoving) {
+      const forward = new THREE.Vector3(-Math.sin(this.playerYaw), 0, -Math.cos(this.playerYaw));
+      const right = new THREE.Vector3(Math.cos(this.playerYaw), 0, -Math.sin(this.playerYaw));
+
+      const moveDir = new THREE.Vector3()
+        .addScaledVector(forward, input.moveY)
+        .addScaledVector(right, input.moveX);
+
+      if (moveDir.lengthSq() > 0.001) {
+        moveDir.normalize();
+        this.playerPos.addScaledVector(moveDir, speed * dt);
+      }
+
+      this.bobTimer += dt * (wantsRun ? 13 : 7.8);
+      this.audio.playFootstep(wantsRun);
+    } else {
+      this.bobTimer = 0;
+    }
+
+    // Keep Sneha within the left-side Plot No 6 courtyard & out of mansion core
+    const cx = getRoadCenterX(GATE_Z);
+    this.playerPos.x = Math.max(cx + MANSION_OFFSET_X + 12, Math.min(cx + 4, this.playerPos.x));
+    this.playerPos.z = Math.max(MANSION_Z - 24, Math.min(MANSION_Z + 24, this.playerPos.z));
+
+    const bobY = isMoving ? Math.sin(this.bobTimer) * (wantsRun ? 0.075 : 0.04) : 0;
+    this.camera.position.set(this.playerPos.x, 1.65 + bobY, this.playerPos.z);
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.y = this.playerYaw;
+    this.camera.rotation.x = this.playerPitch;
+    this.camera.rotation.z = 0;
+
+    // Update foot HUD
+    this.hudStance.textContent = !isMoving ? 'IDLE' : wantsRun ? 'RUNNING' : 'WALKING';
+    this.staminaFill.style.width = `${this.stamina}%`;
+    this.staminaFill.style.background = this.stamina < 25 ? '#ef4444' : '#22c55e';
+  }
+
+  _loop(now) {
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    if (this.state === STATE.DRIVING) {
+      this._updateDriving(dt);
+    } else if (this.state === STATE.ON_FOOT) {
+      this._updateOnFoot(dt);
+    }
+
+    this.renderer.render(this.scene, this.camera);
+    requestAnimationFrame((t) => this._loop(t));
+  }
+}
+
+new HorrorGame();

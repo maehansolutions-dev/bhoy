@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Plot No 6: Mirzapur — Detective Sneha</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="game-root">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Loading Overlay -->
+      <div id="loading-overlay" class="overlay active">
+        <div class="loading-card">
+          <div class="spinner"></div>
+          <h2>PLOT NO 6: MIRZAPUR</h2>
+          <p id="loading-status">Loading night forest, Vespa &amp; mansion assets...</p>
+          <div class="progress-bar">
+            <div id="loading-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Intro Phone Call Overlay (2D Realistic Character Sneha) -->
+      <div id="intro-overlay" class="overlay">
+        <div class="intro-container">
+          <div class="sneha-card">
+            <img src="/assets/sneha_portrait.jpg" alt="Detective Sneha" class="sneha-portrait" />
+            <div class="sneha-badge">
+              <span class="badge-label">PRIVATE DETECTIVE</span>
+              <h3>SNEHA SEN</h3>
+              <p class="badge-sub">Murshidabad Case Files</p>
+            </div>
+          </div>
+
+          <div class="phone-call-panel">
+            <div class="call-header">
+              <span class="pulse-dot"></span>
+              <span class="call-status">INCOMING CALL — UNKNOWN NUMBER</span>
+            </div>
+            <div class="call-location">Signal Tower: Mirzapur, Murshidabad, West Bengal</div>
+            <div class="dialogue-box" id="intro-dialogue">
+              <p class="caller-line">
+                <em>"Detective Sneha... You think you've solved tough cases. Tonight, we'll see what you're really made of."</em>
+              </p>
+              <p class="caller-line">
+                <em>"Plot No 6, Mirzapur. The old mansion at the end of the forest road. Come alone—if you dare."</em>
+              </p>
+              <p class="sneha-line">
+                <strong>Sneha:</strong> "Anonymous threats don't scare me. Let's see what's hiding at Plot No 6."
+              </p>
+            </div>
+            <button id="start-ride-btn" class="primary-btn">
+              Accept Challenge &amp; Start Vespa
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arrival Video / Cutscene Overlay -->
+      <div id="cutscene-overlay" class="overlay">
+        <video id="cutscene-video" playsinline></video>
+        <canvas id="cutscene-canvas"></canvas>
+        <div class="cutscene-hud">
+          <div class="cutscene-sneha-mini">
+            <img src="/assets/sneha_portrait.jpg" alt="Sneha" />
+            <p id="cutscene-subtitle"></p>
+          </div>
+          <button id="skip-cutscene-btn" class="ghost-btn">Skip Cutscene &rarr;</button>
+        </div>
+      </div>
+
+      <!-- In-Game HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-top-left">
+          <div class="hud-portrait-wrap">
+            <img src="/assets/sneha_portrait.jpg" alt="Sneha" class="hud-portrait" />
+            <div class="hud-char-info">
+              <span class="hud-name">DET. SNEHA</span>
+              <span id="hud-phase-label" class="hud-phase">Riding to Plot No 6</span>
+            </div>
+          </div>
+          <div class="hud-objective" id="hud-objective">
+            Follow the forest road to Plot No 6, Mirzapur
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <div id="ride-telemetry" class="telemetry-box">
+            <div><span id="hud-speed">0</span> <small>km/h</small></div>
+            <div class="eta-row">ETA: <span id="hud-eta">02:00</span></div>
+            <div class="dist-row"><span id="hud-dist">2400</span>m remaining</div>
+            <button id="fast-forward-btn" class="mini-btn" title="Skip ahead near the mansion">
+              Fast-Forward Ride &raquo;
+            </button>
+          </div>
+
+          <div id="foot-telemetry" class="telemetry-box hidden">
+            <div class="stance-row">Mode: <span id="hud-stance">IDLE</span></div>
+            <div class="stamina-wrap">
+              <span>Stamina</span>
+              <div class="stamina-bar"><div id="stamina-fill"></div></div>
+            </div>
+            <button id="flashlight-btn" class="mini-btn">Flashlight [F]: ON</button>
+          </div>
+        </div>
+
+        <!-- On-Screen Virtual Joystick (Walk / Run / Steer) -->
+        <div id="joystick-zone" class="joystick-zone" aria-label="Movement Joystick">
+          <div id="joystick-base" class="joystick-base">
+            <div class="joystick-ring-run"></div>
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+          <div id="joystick-label" class="joystick-label">JOYSTICK: STEER / THROTTLE</div>
+        </div>
+
+        <!-- On-Screen Action Buttons for Touch/Mouse -->
+        <div class="hud-bottom-right">
+          <button id="run-hold-btn" class="action-btn hidden">HOLD: RUN</button>
+          <button id="headlight-btn" class="action-btn">LIGHT [F]</button>
+          <div class="controls-hint" id="controls-hint">
+            W/S or Joystick: Throttle &bull; A/D: Steer &bull; F: Light
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
