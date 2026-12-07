@@ -193,7 +193,7 @@ export class NightForestWorld {
 
   _buildGroundAndRoad() {
     // Forest floor
-    const groundGeo = new THREE.PlaneGeometry(800, ROAD_LENGTH + 600);
+    const groundGeo = new THREE.PlaneGeometry(900, ROAD_LENGTH + 900);
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x0b120c,
       roughness: 0.96,
@@ -201,24 +201,25 @@ export class NightForestWorld {
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, -0.05, -ROAD_LENGTH * 0.5 - 100);
+    ground.position.set(0, -0.05, -ROAD_LENGTH * 0.5 - 200);
     this.scene.add(ground);
 
-    // Curved ribbon road mesh
-    const segments = 480;
+    // Curved ribbon road mesh (continues well past the manor junction)
+    const segments = 560;
     const halfWidth = 4.4;
+    const totalRoadSpan = ROAD_LENGTH + 360;
     const positions = [];
     const uvs = [];
     const indices = [];
 
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
-      const z = 20 - t * (ROAD_LENGTH + 60);
+      const z = 20 - t * totalRoadSpan;
       const cx = getRoadCenterX(z);
       positions.push(cx - halfWidth, 0.01, z);
       positions.push(cx + halfWidth, 0.01, z);
-      uvs.push(0, t * 280);
-      uvs.push(1, t * 280);
+      uvs.push(0, t * 315);
+      uvs.push(1, t * 315);
 
       if (i < segments) {
         const base = i * 2;
@@ -258,9 +259,11 @@ export class NightForestWorld {
     const postDummy = new THREE.Object3D();
     const postTransforms = [];
     const reflTransforms = [];
-    for (let z = 0; z >= GATE_Z + 15; z -= 35) {
+    for (let z = 0; z >= GATE_Z - 300; z -= 35) {
       const cx = getRoadCenterX(z);
       for (const side of [-1, 1]) {
+        // Leave gap on the left where the village road branches off
+        if (side === -1 && Math.abs(z - MANSION_Z) < 12) continue;
         const px = cx + side * (halfWidth + 0.45);
         postDummy.position.set(px, 0.42, z);
         postDummy.rotation.set(0, 0, 0);
@@ -282,23 +285,62 @@ export class NightForestWorld {
     this.scene.add(postInst);
     this.scene.add(reflInst);
 
-    // Mansion courtyard gravel pad on Sneha's left
-    const yardGeo = new THREE.CircleGeometry(46, 32);
+    // Small village dirt/gravel road branching off to Sneha's left toward the manor
+    const gateCx = getRoadCenterX(GATE_Z);
+    const villageLen = Math.abs(MANSION_OFFSET_X) - 6;
+    const vCanvas = document.createElement('canvas');
+    vCanvas.width = 256;
+    vCanvas.height = 256;
+    const vctx = vCanvas.getContext('2d');
+    vctx.fillStyle = '#241e18';
+    vctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 6000; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const c = 26 + Math.floor(Math.random() * 28);
+      vctx.fillStyle = `rgb(${c + 6},${c},${c - 6})`;
+      vctx.fillRect(x, y, 2, 2);
+    }
+    // Subtle worn wheel ruts along the village lane
+    vctx.fillStyle = 'rgba(12, 9, 7, 0.42)';
+    vctx.fillRect(58, 0, 34, 256);
+    vctx.fillRect(164, 0, 34, 256);
+    const vTex = new THREE.CanvasTexture(vCanvas);
+    vTex.wrapS = THREE.RepeatWrapping;
+    vTex.wrapT = THREE.RepeatWrapping;
+    vTex.repeat.set(1, 5);
+
+    const villageRoad = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, villageLen),
+      new THREE.MeshStandardMaterial({
+        map: vTex,
+        bumpMap: vTex,
+        bumpScale: 0.06,
+        roughness: 0.96,
+      })
+    );
+    villageRoad.rotation.x = -Math.PI / 2;
+    villageRoad.rotation.z = Math.PI / 2; // Run along -X from main road to manor
+    villageRoad.position.set(gateCx - 4.4 - villageLen * 0.5, 0.018, MANSION_Z);
+    this.scene.add(villageRoad);
+
+    // Manor courtyard gravel pad on Sneha's left
+    const yardGeo = new THREE.CircleGeometry(36, 32);
     const yardMat = new THREE.MeshStandardMaterial({
-      color: 0x16191e,
-      roughness: 0.95,
+      color: 0x191715,
+      roughness: 0.96,
     });
     const yard = new THREE.Mesh(yardGeo, yardMat);
     yard.rotation.x = -Math.PI / 2;
-    yard.position.set(getRoadCenterX(GATE_Z) + MANSION_OFFSET_X * 0.65, 0.015, MANSION_Z);
+    yard.position.set(gateCx + MANSION_OFFSET_X + 6, 0.014, MANSION_Z);
     this.scene.add(yard);
   }
 
   _buildPropertyGate() {
     const cx = getRoadCenterX(GATE_Z);
     const gateGroup = new THREE.Group();
-    // Gate sits on the left side of the road facing the mansion
-    gateGroup.position.set(cx - 6.8, 0, MANSION_Z);
+    // Gate straddles the small village road partway to the manor
+    gateGroup.position.set(cx - 12.5, 0, MANSION_Z);
     gateGroup.rotation.y = Math.PI / 2;
 
     const pillarMat = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.9 });
@@ -428,7 +470,7 @@ export class NightForestWorld {
     const bushTransforms = [];
     const dummy = new THREE.Object3D();
 
-    for (let z = 18; z >= -ROAD_LENGTH - 95; z -= 5.8) {
+    for (let z = 18; z >= -ROAD_LENGTH - 360; z -= 5.8) {
       const cx = getRoadCenterX(z);
       const isMansionClearance = z < GATE_Z + 10 && z > MANSION_Z - 35;
 
@@ -484,16 +526,16 @@ export class NightForestWorld {
 
   _setupMansion(rawBuilding) {
     const mansionPivot = this._normalizeModel(rawBuilding, 17.0);
-    // Rotate mansion to face +X (toward the road on Sneha's left)
-    mansionPivot.rotation.y = Math.PI / 2;
+    // Front facade (steps & main door) faces +X toward the village road & main road
+    mansionPivot.rotation.y = 0;
     this.buildingGroup.add(mansionPivot);
 
     const cx = getRoadCenterX(GATE_Z);
     this.buildingGroup.position.set(cx + MANSION_OFFSET_X, 0, MANSION_Z);
 
-    // Eerie mansion illumination facing the road/courtyard (+X)
-    this.porchLight = new THREE.PointLight(0xffb454, 5.5, 48, 1.4);
-    this.porchLight.position.set(12, 4.8, 0);
+    // Eerie mansion illumination on the front steps & facade (+X)
+    this.porchLight = new THREE.PointLight(0xffb454, 6.0, 48, 1.4);
+    this.porchLight.position.set(14, 5.2, 0);
     this.buildingGroup.add(this.porchLight);
 
     const moonRim = new THREE.SpotLight(0x6488c4, 9, 95, Math.PI / 3, 0.6, 1.0);

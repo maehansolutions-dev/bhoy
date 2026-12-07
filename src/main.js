@@ -209,15 +209,15 @@ class HorrorGame {
   _enterOnFootPhase() {
     this.state = STATE.ON_FOOT;
 
-    // Park the Vespa neatly on the left shoulder near the Plot No 6 gate
+    // Park the Vespa at the corner where the village road branches left off the main road
     const gateCx = getRoadCenterX(GATE_Z);
-    this.world.scooterGroup.position.set(gateCx - 3.6, 0, MANSION_Z + 5.5);
-    this.world.scooterGroup.rotation.set(0, 0.35, 0);
+    this.world.scooterGroup.position.set(gateCx - 4.0, 0, MANSION_Z + 4.8);
+    this.world.scooterGroup.rotation.set(0, 0.4, 0);
     if (this.world.scooterMesh) this.world.scooterMesh.visible = true;
     this.world.setHeadlightEnabled(false);
 
-    // Place Sneha inside the left-side gate facing the mansion on her left (+yaw = -X)
-    this.playerPos.set(gateCx - 9.5, 1.65, MANSION_Z);
+    // Place Sneha at the start of the village road facing left toward the gate & front of the manor
+    this.playerPos.set(gateCx - 5.8, 1.65, MANSION_Z);
     this.playerYaw = Math.PI / 2;
     this.playerPitch = 0.04;
     this.stamina = 100;
@@ -229,8 +229,8 @@ class HorrorGame {
     this.footTelemetry.classList.remove('hidden');
     this.runHoldBtn.classList.remove('hidden');
 
-    this.hudPhaseLabel.textContent = 'On Foot — Plot No 6 Grounds';
-    this.hudObjective.textContent = 'Explore the Plot No 6 property and approach the old mansion';
+    this.hudPhaseLabel.textContent = 'On Foot — Village Lane to Plot No 6';
+    this.hudObjective.textContent = 'Walk down the village road through the Plot No 6 gate to the manor';
     this.joystickLabel.textContent = 'JOYSTICK: WALK (INNER) / RUN (OUTER)';
     this.controlsHint.textContent = 'Joystick / WASD: Walk • Outer Ring / Shift: Run • Mouse: Look • F: Flashlight';
   }
