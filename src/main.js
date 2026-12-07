@@ -49,6 +49,7 @@ class HorrorGame {
     this.headlightBtn = document.getElementById('headlight-btn');
     this.flashlightBtn = document.getElementById('flashlight-btn');
     this.runHoldBtn = document.getElementById('run-hold-btn');
+    this.openDoorBtn = document.getElementById('open-door-btn');
 
     // Three.js core
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
@@ -139,6 +140,25 @@ class HorrorGame {
     this.controls.onToggleLight = toggleLight;
     this.headlightBtn.addEventListener('click', toggleLight);
     this.flashlightBtn.addEventListener('click', toggleLight);
+
+    const tryOpenDoor = () => {
+      if (this.state !== STATE.ON_FOOT || this.world.doorOpened) return;
+      const cx = getRoadCenterX(GATE_Z);
+      const nearDoor =
+        Math.abs(this.playerPos.z - MANSION_Z) < 3.4 &&
+        this.playerPos.x <= cx + MANSION_OFFSET_X + 10.5;
+      if (!nearDoor) return;
+
+      if (this.world.openFrontDoor()) {
+        this.audio.playDoorCreak();
+        this.openDoorBtn.classList.add('hidden');
+        this.hudPhaseLabel.textContent = 'Inside Plot No 6 Manor';
+        this.hudObjective.textContent = 'Step inside the manor foyer — Phase 1 Complete!';
+      }
+    };
+
+    this.controls.onOpenDoor = tryOpenDoor;
+    this.openDoorBtn.addEventListener('click', tryOpenDoor);
   }
 
   async _init() {
@@ -347,13 +367,45 @@ class HorrorGame {
       this.bobTimer = 0;
     }
 
-    // Keep Sneha within the left-side Plot No 6 courtyard & out of mansion core
+    // Keep Sneha within the left-side Plot No 6 courtyard; allow walking up the front steps & inside when door is open
     const cx = getRoadCenterX(GATE_Z);
-    this.playerPos.x = Math.max(cx + MANSION_OFFSET_X + 12, Math.min(cx + 4, this.playerPos.x));
-    this.playerPos.z = Math.max(MANSION_Z - 24, Math.min(MANSION_Z + 24, this.playerPos.z));
+    const onStairsCorridor = Math.abs(this.playerPos.z - MANSION_Z) < 3.2;
+    const insideManor = this.world.doorOpened && this.playerPos.x < cx + MANSION_OFFSET_X + 6.8;
+
+    let minX = cx + MANSION_OFFSET_X + 11.5;
+    if (onStairsCorridor) {
+      minX = this.world.doorOpened ? cx + MANSION_OFFSET_X - 6.5 : cx + MANSION_OFFSET_X + 7.4;
+    } else if (insideManor) {
+      minX = cx + MANSION_OFFSET_X - 6.5;
+    }
+
+    this.playerPos.x = Math.max(minX, Math.min(cx + 4, this.playerPos.x));
+    if (insideManor) {
+      this.playerPos.z = Math.max(MANSION_Z - 5.2, Math.min(MANSION_Z + 5.2, this.playerPos.z));
+    } else {
+      this.playerPos.z = Math.max(MANSION_Z - 24, Math.min(MANSION_Z + 24, this.playerPos.z));
+    }
+
+    // Step up onto the porch stairs & foyer floor
+    let eyeHeight = 1.65;
+    const stairStart = cx + MANSION_OFFSET_X + 11.2;
+    if (insideManor) {
+      eyeHeight = 2.6;
+    } else if (onStairsCorridor && this.playerPos.x < stairStart) {
+      const climb = Math.min(0.95, (stairStart - this.playerPos.x) * 0.28);
+      eyeHeight += climb;
+    }
+
+    const nearDoor = onStairsCorridor && this.playerPos.x <= cx + MANSION_OFFSET_X + 9.5;
+    if (!this.world.doorOpened && nearDoor) {
+      this.openDoorBtn.classList.remove('hidden');
+      this.hudObjective.textContent = 'Press Ctrl+B (or click Open Door) to open the front door';
+    } else if (!this.world.doorOpened) {
+      this.openDoorBtn.classList.add('hidden');
+    }
 
     const bobY = isMoving ? Math.sin(this.bobTimer) * (wantsRun ? 0.075 : 0.04) : 0;
-    this.camera.position.set(this.playerPos.x, 1.65 + bobY, this.playerPos.z);
+    this.camera.position.set(this.playerPos.x, eyeHeight + bobY, this.playerPos.z);
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.playerYaw;
     this.camera.rotation.x = this.playerPitch;

@@ -31,6 +31,8 @@ export class NightForestWorld {
     this.scooterGroup = new THREE.Group();
     this.scooterMesh = null;
     this.buildingGroup = new THREE.Group();
+    this.doorNodes = [];
+    this.doorOpened = false;
     this.headlight = null;
     this.headlightTarget = new THREE.Object3D();
     this.flashlight = null;
@@ -525,6 +527,13 @@ export class NightForestWorld {
   }
 
   _setupMansion(rawBuilding) {
+    // Collect front door meshes so Ctrl+B can open the door
+    rawBuilding.traverse((child) => {
+      if (child.name && /^(door-out|door-detail01|door-detail02)/i.test(child.name)) {
+        this.doorNodes.push(child);
+      }
+    });
+
     const mansionPivot = this._normalizeModel(rawBuilding, 17.0);
     // Front facade (steps & main door) faces +X toward the village road & main road
     mansionPivot.rotation.y = 0;
@@ -543,7 +552,64 @@ export class NightForestWorld {
     moonRim.target = this.buildingGroup;
     this.buildingGroup.add(moonRim);
 
+    this._buildManorInterior();
     this.scene.add(this.buildingGroup);
+  }
+
+  _buildManorInterior() {
+    // Dark foyer / entrance hall behind the front door (x: -7.5 to +6.5)
+    const hall = new THREE.Group();
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x1c140e, roughness: 0.88 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.92, side: THREE.DoubleSide });
+    const rugMat = new THREE.MeshStandardMaterial({ color: 0x3b1214, roughness: 0.95 });
+
+    // Floor & ceiling
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(-0.5, 0.92, 0);
+    hall.add(floor);
+
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), wallMat);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(-0.5, 5.4, 0);
+    hall.add(ceiling);
+
+    // Faded crimson hallway runner rug
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.4), rugMat);
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0.2, 0.93, 0);
+    hall.add(rug);
+
+    // Back & side interior walls
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.6), wallMat);
+    backWall.rotation.y = Math.PI / 2;
+    backWall.position.set(-7.5, 3.2, 0);
+    hall.add(backWall);
+
+    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.6), wallMat);
+    leftWall.position.set(-0.5, 3.2, 6.0);
+    leftWall.rotation.y = Math.PI;
+    hall.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.6), wallMat);
+    rightWall.position.set(-0.5, 3.2, -6.0);
+    hall.add(rightWall);
+
+    // Dim eerie interior foyer light
+    const foyerLight = new THREE.PointLight(0xd97706, 2.4, 18, 1.6);
+    foyerLight.position.set(0.5, 4.7, 0);
+    hall.add(foyerLight);
+
+    this.buildingGroup.add(hall);
+  }
+
+  openFrontDoor() {
+    if (this.doorOpened) return false;
+    this.doorOpened = true;
+    for (const node of this.doorNodes) {
+      node.visible = false;
+    }
+    return true;
   }
 
   attachFlashlightToCamera(camera) {

@@ -23,6 +23,7 @@ export class JoystickController {
     this.maxRadius = 42;
 
     this.onToggleLight = null;
+    this.onOpenDoor = null;
 
     this._bindEvents();
   }
@@ -32,6 +33,10 @@ export class JoystickController {
       this.keys.add(e.code);
       if (e.code === 'KeyF' && !e.repeat && this.onToggleLight) {
         this.onToggleLight();
+      }
+      if (e.ctrlKey && e.code === 'KeyB' && !e.repeat) {
+        e.preventDefault();
+        if (this.onOpenDoor) this.onOpenDoor();
       }
     });
 
