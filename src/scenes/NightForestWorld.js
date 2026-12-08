@@ -32,7 +32,12 @@ export class NightForestWorld {
     this.scooterMesh = null;
     this.buildingGroup = new THREE.Group();
     this.doorNodes = [];
+    this.doorPivot = null;
     this.doorOpened = false;
+    this.doorOpening = false;
+    this.doorAnimElapsed = 0;
+    this.doorAnimDuration = 6.0;
+    this.doorAnimProgress = 0;
     this.headlight = null;
     this.headlightTarget = new THREE.Object3D();
     this.flashlight = null;
@@ -554,6 +559,37 @@ export class NightForestWorld {
 
     this._buildManorInterior();
     this.scene.add(this.buildingGroup);
+    this._setupDoorPivot();
+  }
+
+  _setupDoorPivot() {
+    if (this.doorNodes.length === 0) return;
+    this.buildingGroup.updateMatrixWorld(true);
+
+    // Compute door bounding box in buildingGroup local space
+    const doorBox = new THREE.Box3();
+    for (const node of this.doorNodes) {
+      doorBox.expandByObject(node);
+    }
+
+    const invMat = new THREE.Matrix4().copy(this.buildingGroup.matrixWorld).invert();
+    doorBox.applyMatrix4(invMat);
+
+    // Hinge sits on the right-hand (-Z) edge opposite the handle
+    const hingePos = new THREE.Vector3(
+      (doorBox.min.x + doorBox.max.x) * 0.5,
+      doorBox.min.y,
+      doorBox.min.z
+    );
+
+    this.doorPivot = new THREE.Group();
+    this.doorPivot.position.copy(hingePos);
+    this.buildingGroup.add(this.doorPivot);
+    this.doorPivot.updateMatrixWorld(true);
+
+    for (const node of this.doorNodes) {
+      this.doorPivot.attach(node);
+    }
   }
 
   _buildManorInterior() {
@@ -604,12 +640,27 @@ export class NightForestWorld {
   }
 
   openFrontDoor() {
-    if (this.doorOpened) return false;
+    if (this.doorOpened || this.doorOpening) return false;
     this.doorOpened = true;
-    for (const node of this.doorNodes) {
-      node.visible = false;
-    }
+    this.doorOpening = true;
+    this.doorAnimElapsed = 0;
+    this.doorAnimProgress = 0;
     return true;
+  }
+
+  updateDoorAnimation(dt) {
+    if (!this.doorOpening || !this.doorPivot) return;
+    this.doorAnimElapsed += dt;
+    const t = Math.min(1, this.doorAnimElapsed / this.doorAnimDuration);
+    this.doorAnimProgress = t;
+
+    // Smooth heavy-door ease-in-out over 6 seconds
+    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    this.doorPivot.rotation.y = -1.65 * eased;
+
+    if (t >= 1) {
+      this.doorOpening = false;
+    }
   }
 
   attachFlashlightToCamera(camera) {

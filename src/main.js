@@ -370,11 +370,17 @@ class HorrorGame {
     // Keep Sneha within the left-side Plot No 6 courtyard; allow walking up the front steps & inside when door is open
     const cx = getRoadCenterX(GATE_Z);
     const onStairsCorridor = Math.abs(this.playerPos.z - MANSION_Z) < 3.2;
-    const insideManor = this.world.doorOpened && this.playerPos.x < cx + MANSION_OFFSET_X + 6.8;
+    const insideManor =
+      this.world.doorOpened &&
+      this.world.doorAnimProgress >= 0.45 &&
+      this.playerPos.x < cx + MANSION_OFFSET_X + 6.8;
 
     let minX = cx + MANSION_OFFSET_X + 11.5;
     if (onStairsCorridor) {
-      minX = this.world.doorOpened ? cx + MANSION_OFFSET_X - 6.5 : cx + MANSION_OFFSET_X + 7.4;
+      minX =
+        this.world.doorOpened && this.world.doorAnimProgress >= 0.45
+          ? cx + MANSION_OFFSET_X - 6.5
+          : cx + MANSION_OFFSET_X + 7.4;
     } else if (insideManor) {
       minX = cx + MANSION_OFFSET_X - 6.5;
     }
@@ -420,6 +426,8 @@ class HorrorGame {
   _loop(now) {
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
+
+    this.world.updateDoorAnimation(dt);
 
     if (this.state === STATE.DRIVING) {
       this._updateDriving(dt);

@@ -9,6 +9,7 @@ function serveProjectAssets() {
     '.gltf': 'model/gltf+json',
     '.mpeg': 'audio/mpeg',
     '.mp3': 'audio/mpeg',
+    '.wav': 'audio/wav',
     '.mp4': 'video/mp4',
     '.webm': 'video/webm',
   };
