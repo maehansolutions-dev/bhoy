@@ -33,6 +33,9 @@ export class NightForestWorld {
     this.buildingGroup = new THREE.Group();
     this.mansionExterior = null;
     this.interiorGroup = null;
+    this.chandLight = null;
+    this.chandBulbMat = null;
+    this.kitchenLights = [];
     this.doorNodes = [];
     this.doorPivot = null;
     this.doorOpened = false;
@@ -1098,11 +1101,12 @@ export class NightForestWorld {
       metalness: 0.08,
     });
     const bulbMat = new THREE.MeshStandardMaterial({
-      color: 0xfff3d1,
-      emissive: 0xffc864,
-      emissiveIntensity: 2.2,
-      roughness: 0.2,
+      color: 0x8a795d,
+      emissive: 0xffa840,
+      emissiveIntensity: 0.35,
+      roughness: 0.35,
     });
+    this.chandBulbMat = bulbMat;
 
     // Ceiling medallion & suspension chain
     const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.08, 16), creamChandelierMat);
@@ -1175,8 +1179,9 @@ export class NightForestWorld {
       chand.add(armGroup);
     }
 
-    const chandLight = new THREE.PointLight(0xffb454, 6.2, 28, 1.35);
+    const chandLight = new THREE.PointLight(0xff9c3b, 0.55, 13, 2.0);
     chandLight.position.y = -1.65;
+    this.chandLight = chandLight;
     chand.add(chandLight);
     hall.add(chand);
 
@@ -1310,7 +1315,15 @@ export class NightForestWorld {
     kettle.position.set(0.7, floorY + 1.12, 7.6);
     hall.add(kettle);
 
-    // Two Hanging Brass & Glass Pendant Lanterns over the island
+    // Two Hanging Brass & Glass Pendant Lanterns over the island (barely glowing & flickering)
+    const kBulbMat = new THREE.MeshStandardMaterial({
+      color: 0x8a795d,
+      emissive: 0xffa038,
+      emissiveIntensity: 0.35,
+      roughness: 0.3,
+    });
+    this.kitchenBulbMat = kBulbMat;
+
     for (const pz of [8.7, 10.3]) {
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), brassMat);
       rod.position.set(4.1, ceilingY - 0.9, pz);
@@ -1320,8 +1333,13 @@ export class NightForestWorld {
       shade.position.set(4.1, ceilingY - 1.9, pz);
       hall.add(shade);
 
-      const pendantLight = new THREE.PointLight(0xffb357, 3.2, 14, 1.5);
+      const kBulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), kBulbMat);
+      kBulb.position.set(4.1, ceilingY - 1.88, pz);
+      hall.add(kBulb);
+
+      const pendantLight = new THREE.PointLight(0xff9c3b, 0.45, 10, 2.0);
       pendantLight.position.set(4.1, ceilingY - 1.9, pz);
+      this.kitchenLights.push(pendantLight);
       hall.add(pendantLight);
     }
 
@@ -1331,6 +1349,38 @@ export class NightForestWorld {
   setInteriorMode(isInside) {
     if (this.mansionExterior) this.mansionExterior.visible = !isInside;
     if (this.interiorGroup) this.interiorGroup.visible = this.doorOpened || isInside;
+  }
+
+  updateInteriorLights(elapsedSec) {
+    if (!this.chandLight || !this.interiorGroup?.visible) return;
+    // Barely-glowing eerie chandelier flicker with near-blackout sputters
+    const wave =
+      Math.sin(elapsedSec * 8.5) * 0.28 +
+      Math.sin(elapsedSec * 23.1) * 0.22 +
+      Math.sin(elapsedSec * 41.7) * 0.14;
+    const dipTrigger = Math.sin(elapsedSec * 2.7) * Math.sin(elapsedSec * 5.9);
+    const dip = dipTrigger > 0.65 ? 0.08 : dipTrigger > 0.4 ? 0.35 : 1.0;
+    const factor = Math.max(0.05, (0.85 + wave) * dip);
+
+    this.chandLight.intensity = 0.55 * factor;
+    if (this.chandBulbMat) {
+      this.chandBulbMat.emissiveIntensity = 0.35 * factor;
+    }
+
+    // Independent spooky flicker for the two kitchen pendant lanterns
+    const kWave =
+      Math.sin(elapsedSec * 9.8 + 1.4) * 0.3 +
+      Math.sin(elapsedSec * 25.4 + 0.7) * 0.24;
+    const kDipTrigger = Math.sin(elapsedSec * 3.4 + 2.1) * Math.sin(elapsedSec * 6.7);
+    const kDip = kDipTrigger > 0.6 ? 0.06 : kDipTrigger > 0.35 ? 0.32 : 1.0;
+    const kFactor = Math.max(0.04, (0.82 + kWave) * kDip);
+
+    for (const kl of this.kitchenLights) {
+      kl.intensity = 0.45 * kFactor;
+    }
+    if (this.kitchenBulbMat) {
+      this.kitchenBulbMat.emissiveIntensity = 0.35 * kFactor;
+    }
   }
 
   openFrontDoor() {

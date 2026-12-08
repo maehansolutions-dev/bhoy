@@ -19,6 +19,11 @@ export class AudioManager {
     this.doorAudio.volume = 0.88;
     this.doorAudio.preload = 'auto';
 
+    this.footstepAudio = new Audio('/sounds/footstep.mpeg');
+    this.footstepAudio.loop = true;
+    this.footstepAudio.volume = 0.5;
+    this.footstepAudio.preload = 'auto';
+
     this.isStarted = false;
     this.lastStepTime = 0;
   }
@@ -63,26 +68,17 @@ export class AudioManager {
   }
 
   playFootstep(isRunning) {
-    if (!this.ctx) return;
-    const now = performance.now();
-    const interval = isRunning ? 310 : 500;
-    if (now - this.lastStepTime < interval) return;
-    this.lastStepTime = now;
+    this.footstepAudio.playbackRate = isRunning ? 1.38 : 0.95;
+    this.footstepAudio.volume = isRunning ? 0.72 : 0.48;
+    if (this.footstepAudio.paused) {
+      this.footstepAudio.play().catch(() => {});
+    }
+  }
 
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(isRunning ? 115 : 85, t);
-    osc.frequency.exponentialRampToValueAtTime(32, t + 0.09);
-
-    gain.gain.setValueAtTime(isRunning ? 0.14 : 0.08, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.11);
+  stopFootsteps() {
+    if (!this.footstepAudio.paused) {
+      this.footstepAudio.pause();
+    }
   }
 
   playArrivalSting() {

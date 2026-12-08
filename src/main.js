@@ -365,6 +365,7 @@ class HorrorGame {
       this.audio.playFootstep(wantsRun);
     } else {
       this.bobTimer = 0;
+      this.audio.stopFootsteps();
     }
 
     // Keep Sneha within the left-side Plot No 6 courtyard; allow walking up the front steps & inside when door is open
@@ -435,6 +436,7 @@ class HorrorGame {
     this.lastTime = now;
 
     this.world.updateDoorAnimation(dt);
+    this.world.updateInteriorLights(now * 0.001);
 
     if (this.state === STATE.DRIVING) {
       this._updateDriving(dt);
