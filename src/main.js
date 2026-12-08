@@ -369,25 +369,32 @@ class HorrorGame {
 
     // Keep Sneha within the left-side Plot No 6 courtyard; allow walking up the front steps & inside when door is open
     const cx = getRoadCenterX(GATE_Z);
+    const mansionBaseX = cx + MANSION_OFFSET_X;
     const onStairsCorridor = Math.abs(this.playerPos.z - MANSION_Z) < 3.2;
     const insideManor =
       this.world.doorOpened &&
       this.world.doorAnimProgress >= 0.45 &&
-      this.playerPos.x < cx + MANSION_OFFSET_X + 6.8;
+      this.playerPos.x < mansionBaseX + 7.0;
 
-    let minX = cx + MANSION_OFFSET_X + 11.5;
-    if (onStairsCorridor) {
+    this.world.setInteriorMode(insideManor);
+
+    let minX = mansionBaseX + 11.5;
+    if (insideManor) {
+      const inKitchen = this.playerPos.z > MANSION_Z + 5.2;
+      minX = inKitchen ? mansionBaseX + 0.6 : mansionBaseX - 18.2;
+    } else if (onStairsCorridor) {
       minX =
         this.world.doorOpened && this.world.doorAnimProgress >= 0.45
-          ? cx + MANSION_OFFSET_X - 6.5
-          : cx + MANSION_OFFSET_X + 7.4;
-    } else if (insideManor) {
-      minX = cx + MANSION_OFFSET_X - 6.5;
+          ? mansionBaseX - 18.2
+          : mansionBaseX + 7.4;
     }
 
     this.playerPos.x = Math.max(minX, Math.min(cx + 4, this.playerPos.x));
     if (insideManor) {
-      this.playerPos.z = Math.max(MANSION_Z - 5.2, Math.min(MANSION_Z + 5.2, this.playerPos.z));
+      const nearKitchenArch =
+        this.playerPos.x > mansionBaseX + 0.5 && this.playerPos.x < mansionBaseX + 6.9;
+      const maxZ = nearKitchenArch ? MANSION_Z + 12.6 : MANSION_Z + 5.0;
+      this.playerPos.z = Math.max(MANSION_Z - 5.0, Math.min(maxZ, this.playerPos.z));
     } else {
       this.playerPos.z = Math.max(MANSION_Z - 24, Math.min(MANSION_Z + 24, this.playerPos.z));
     }

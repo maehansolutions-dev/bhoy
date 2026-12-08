@@ -31,6 +31,8 @@ export class NightForestWorld {
     this.scooterGroup = new THREE.Group();
     this.scooterMesh = null;
     this.buildingGroup = new THREE.Group();
+    this.mansionExterior = null;
+    this.interiorGroup = null;
     this.doorNodes = [];
     this.doorPivot = null;
     this.doorOpened = false;
@@ -542,6 +544,7 @@ export class NightForestWorld {
     const mansionPivot = this._normalizeModel(rawBuilding, 17.0);
     // Front facade (steps & main door) faces +X toward the village road & main road
     mansionPivot.rotation.y = 0;
+    this.mansionExterior = mansionPivot;
     this.buildingGroup.add(mansionPivot);
 
     const cx = getRoadCenterX(GATE_Z);
@@ -557,9 +560,13 @@ export class NightForestWorld {
     moonRim.target = this.buildingGroup;
     this.buildingGroup.add(moonRim);
 
-    this._buildManorInterior();
     this.scene.add(this.buildingGroup);
-    this._setupDoorPivot();
+    const doorBox = this._setupDoorPivot();
+    const frontX = doorBox ? doorBox.min.x - 0.15 : 5.0;
+    this._buildManorInterior(frontX);
+    if (doorBox) {
+      this._punchDoorwayOpening(doorBox);
+    }
   }
 
   _setupDoorPivot() {
@@ -590,53 +597,537 @@ export class NightForestWorld {
     for (const node of this.doorNodes) {
       this.doorPivot.attach(node);
     }
+    return doorBox;
   }
 
-  _buildManorInterior() {
-    // Dark foyer / entrance hall behind the front door (x: -7.5 to +6.5)
+  _punchDoorwayOpening(doorBox) {
+    // Discard exterior brick fragments behind the doorway so Sneha can see straight inside from outside
+    const bx = this.buildingGroup.position.x;
+    const bz = this.buildingGroup.position.z;
+    const holeMin = new THREE.Vector3(bx + doorBox.min.x - 1.8, doorBox.min.y, bz + doorBox.min.z + 0.06);
+    const holeMax = new THREE.Vector3(bx + doorBox.max.x + 1.8, doorBox.max.y - 0.14, bz + doorBox.max.z - 0.06);
+
+    const patched = new Set();
+    this.mansionExterior.traverse((child) => {
+      if (!child.isMesh || !child.material) return;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const mat of mats) {
+        if (patched.has(mat)) continue;
+        if (!/brick/i.test(mat.name || '') && !/base_bricks/i.test(child.name || '')) continue;
+        patched.add(mat);
+
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uHoleMin = { value: holeMin };
+          shader.uniforms.uHoleMax = { value: holeMax };
+          shader.vertexShader =
+            'varying vec3 vDoorWorldPos;\n' +
+            shader.vertexShader.replace(
+              '#include <worldpos_vertex>',
+              '#include <worldpos_vertex>\nvDoorWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+            );
+          shader.fragmentShader =
+            'uniform vec3 uHoleMin;\nuniform vec3 uHoleMax;\nvarying vec3 vDoorWorldPos;\n' +
+            shader.fragmentShader.replace(
+              'void main() {',
+              `void main() {
+                if (vDoorWorldPos.x > uHoleMin.x && vDoorWorldPos.x < uHoleMax.x &&
+                    vDoorWorldPos.y > uHoleMin.y && vDoorWorldPos.y < uHoleMax.y &&
+                    vDoorWorldPos.z > uHoleMin.z && vDoorWorldPos.z < uHoleMax.z) {
+                  discard;
+                }`
+            );
+        };
+        mat.needsUpdate = true;
+      }
+    });
+  }
+
+  _createInteriorTextures() {
+    // Checkered aged marble floor (Pic 2 reference)
+    const floorCanvas = document.createElement('canvas');
+    floorCanvas.width = 512;
+    floorCanvas.height = 512;
+    const fctx = floorCanvas.getContext('2d');
+    const tile = 64;
+    for (let y = 0; y < 512; y += tile) {
+      for (let x = 0; x < 512; x += tile) {
+        const isDark = ((x / tile) + (y / tile)) % 2 === 0;
+        fctx.fillStyle = isDark ? '#1a1c20' : '#b8b2a6';
+        fctx.fillRect(x, y, tile, tile);
+        fctx.strokeStyle = 'rgba(10, 10, 12, 0.55)';
+        fctx.lineWidth = 2;
+        fctx.strokeRect(x, y, tile, tile);
+      }
+    }
+    // Dirt & cracks
+    for (let i = 0; i < 4500; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      fctx.fillStyle = Math.random() > 0.5 ? 'rgba(20, 16, 12, 0.25)' : 'rgba(90, 82, 70, 0.18)';
+      fctx.fillRect(x, y, 2, 2);
+    }
+    const floorTex = new THREE.CanvasTexture(floorCanvas);
+    floorTex.wrapS = THREE.RepeatWrapping;
+    floorTex.wrapT = THREE.RepeatWrapping;
+    floorTex.repeat.set(8, 5);
+
+    // Peeling mossy plaster + exposed ancient brick wall (Pic 2 reference)
+    const wallCanvas = document.createElement('canvas');
+    wallCanvas.width = 512;
+    wallCanvas.height = 512;
+    const wctx = wallCanvas.getContext('2d');
+    wctx.fillStyle = '#4a4b3e'; // aged damp plaster
+    wctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 3200; i++) {
+      wctx.fillStyle = Math.random() > 0.4 ? 'rgba(30, 38, 24, 0.28)' : 'rgba(95, 92, 78, 0.22)';
+      wctx.fillRect(Math.random() * 512, Math.random() * 512, 6, 6);
+    }
+    // Exposed brick patches
+    for (let p = 0; p < 5; p++) {
+      const px = 40 + Math.random() * 360;
+      const py = 60 + Math.random() * 340;
+      const pw = 70 + Math.random() * 90;
+      const ph = 70 + Math.random() * 90;
+      wctx.fillStyle = '#4b2318';
+      wctx.fillRect(px, py, pw, ph);
+      wctx.strokeStyle = 'rgba(25, 14, 10, 0.7)';
+      wctx.lineWidth = 2;
+      for (let by = py; by < py + ph; by += 14) {
+        wctx.beginPath();
+        wctx.moveTo(px, by);
+        wctx.lineTo(px + pw, by);
+        wctx.stroke();
+      }
+    }
+    const wallTex = new THREE.CanvasTexture(wallCanvas);
+    wallTex.wrapS = THREE.RepeatWrapping;
+    wallTex.wrapT = THREE.RepeatWrapping;
+    wallTex.repeat.set(4, 1);
+
+    return { floorTex, wallTex };
+  }
+
+  _createClosedRoomDoor(labelText) {
+    const group = new THREE.Group();
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x261a12, roughness: 0.88 });
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x3b2214, roughness: 0.8 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc29b48, metalness: 0.7, roughness: 0.3 });
+
+    // Frame
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 3.1, 0.22), frameMat);
+    frame.position.y = 1.55;
+    group.add(frame);
+
+    // Door panel
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.9, 0.26), doorMat);
+    panel.position.y = 1.45;
+    group.add(panel);
+
+    // Brass handle
+    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), brassMat);
+    handle.position.set(0.5, 1.32, 0.16);
+    group.add(handle);
+
+    return group;
+  }
+
+  _buildManorInterior(frontX = 5.0) {
+    const { floorTex, wallTex } = this._createInteriorTextures();
     const hall = new THREE.Group();
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x1c140e, roughness: 0.88 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.92, side: THREE.DoubleSide });
-    const rugMat = new THREE.MeshStandardMaterial({ color: 0x3b1214, roughness: 0.95 });
+    hall.visible = false; // Hidden until Ctrl+B opens the door
+    this.interiorGroup = hall;
 
-    // Floor & ceiling
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(-0.5, 0.92, 0);
-    hall.add(floor);
+    const floorY = 0.92;
+    const ceilingY = 6.2;
+    const wallH = ceilingY - floorY;
+    const backX = -19;
+    const hallLen = frontX - backX;
+    const hallCenterX = (frontX + backX) * 0.5;
 
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), wallMat);
-    ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.set(-0.5, 5.4, 0);
-    hall.add(ceiling);
+    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.78 });
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.92, side: THREE.DoubleSide });
+    const frontWallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.92, side: THREE.FrontSide });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x2a1b12, roughness: 0.85 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a448, metalness: 0.75, roughness: 0.35 });
 
-    // Faded crimson hallway runner rug
-    const rug = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.4), rugMat);
-    rug.rotation.x = -Math.PI / 2;
-    rug.position.set(0.2, 0.93, 0);
-    hall.add(rug);
+    // Main ground-floor corridor (strictly behind frontX)
+    const mainFloor = new THREE.Mesh(new THREE.PlaneGeometry(hallLen, 11), floorMat);
+    mainFloor.rotation.x = -Math.PI / 2;
+    mainFloor.position.set(hallCenterX, floorY, 0);
+    hall.add(mainFloor);
 
-    // Back & side interior walls
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.6), wallMat);
+    const mainCeiling = new THREE.Mesh(new THREE.PlaneGeometry(hallLen, 11), woodMat);
+    mainCeiling.rotation.x = Math.PI / 2;
+    mainCeiling.position.set(hallCenterX, ceilingY, 0);
+    hall.add(mainCeiling);
+
+    // Dark ceiling wooden beams
+    for (let bx = backX + 2; bx <= frontX - 1; bx += 3.8) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.38, 11), woodMat);
+      beam.position.set(bx, ceilingY - 0.19, 0);
+      hall.add(beam);
+    }
+
+    // Back wall (x = -19)
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(11, wallH), wallMat);
     backWall.rotation.y = Math.PI / 2;
-    backWall.position.set(-7.5, 3.2, 0);
+    backWall.position.set(backX, floorY + wallH / 2, 0);
     hall.add(backWall);
 
-    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.6), wallMat);
-    leftWall.position.set(-0.5, 3.2, 6.0);
-    leftWall.rotation.y = Math.PI;
-    hall.add(leftWall);
+    // Front interior wall strictly behind exterior doorway (faces -X inward only!)
+    const frontLeft = new THREE.Mesh(new THREE.PlaneGeometry(4.3, wallH), frontWallMat);
+    frontLeft.rotation.y = -Math.PI / 2;
+    frontLeft.position.set(frontX, floorY + wallH / 2, 3.35);
+    hall.add(frontLeft);
 
-    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.6), wallMat);
-    rightWall.position.set(-0.5, 3.2, -6.0);
+    const frontRight = new THREE.Mesh(new THREE.PlaneGeometry(4.3, wallH), frontWallMat);
+    frontRight.rotation.y = -Math.PI / 2;
+    frontRight.position.set(frontX, floorY + wallH / 2, -3.35);
+    hall.add(frontRight);
+
+    // Right wall (z = -5.5)
+    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(hallLen, wallH), wallMat);
+    rightWall.position.set(hallCenterX, floorY + wallH / 2, -5.5);
     hall.add(rightWall);
 
-    // Dim eerie interior foyer light
-    const foyerLight = new THREE.PointLight(0xd97706, 2.4, 18, 1.6);
-    foyerLight.position.set(0.5, 4.7, 0);
-    hall.add(foyerLight);
+    // Left wall (z = +5.5) — ends at x = 0.2 so the entire Colonial Kitchen archway (x: 0.2 to frontX) is wide open!
+    const kitchenStartX = 0.2;
+    const leftWallLen = kitchenStartX - backX;
+    const leftCorridorWall = new THREE.Mesh(new THREE.PlaneGeometry(leftWallLen, wallH), wallMat);
+    leftCorridorWall.rotation.y = Math.PI;
+    leftCorridorWall.position.set(backX + leftWallLen * 0.5, floorY + wallH / 2, 5.5);
+    hall.add(leftCorridorWall);
+
+    // 4 Closed Room Doors along the ground-floor corridor
+    const door1 = this._createClosedRoomDoor('Room 1');
+    door1.position.set(-5.5, floorY, 5.45);
+    door1.rotation.y = Math.PI;
+    hall.add(door1);
+
+    const door2 = this._createClosedRoomDoor('Room 2');
+    door2.position.set(-9.5, floorY, 5.45);
+    door2.rotation.y = Math.PI;
+    hall.add(door2);
+
+    const door3 = this._createClosedRoomDoor('Room 3');
+    door3.position.set(-13.5, floorY, -5.45);
+    hall.add(door3);
+
+    const door4 = this._createClosedRoomDoor('Room 4');
+    door4.position.set(-18.95, floorY, -2.5);
+    door4.rotation.y = Math.PI / 2;
+    hall.add(door4);
+
+    // Sweeping Curved Colonial Staircase at the far left end of the hall (x: -18.5 to -12.5, z: +1.5 to +5.2)
+    // White/cream risers, dark walnut treads, wrought-iron balusters & curved wood handrails
+    const stairGroup = new THREE.Group();
+    const riserMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c5, roughness: 0.72 });
+    const treadMat = new THREE.MeshStandardMaterial({ color: 0x2a1810, roughness: 0.55 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x16181e, metalness: 0.65, roughness: 0.4 });
+
+    const numSteps = 18;
+    const innerRailPts = [];
+    const outerRailPts = [];
+    const pivotX = -15.6;
+    const pivotZ = 1.4;
+
+    for (let i = 0; i < numSteps; i++) {
+      const t = i / (numSteps - 1);
+      const angle = t * (Math.PI * 0.85);
+      const radius = 3.1;
+      const sx = pivotX + Math.cos(angle) * radius;
+      const sz = pivotZ + Math.sin(angle) * radius;
+      const sy = floorY + i * 0.22;
+      const width = i === 0 ? 2.25 : 1.85;
+
+      // White riser
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(width, 0.2, 0.42), riserMat);
+      riser.position.set(sx, sy + 0.1, sz);
+      riser.rotation.y = -angle;
+      stairGroup.add(riser);
+
+      // Dark polished wood tread overhang
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.045, 0.48), treadMat);
+      tread.position.set(sx, sy + 0.21, sz);
+      tread.rotation.y = -angle;
+      stairGroup.add(tread);
+
+      // Inner & outer rail anchor points
+      const dirX = Math.cos(angle);
+      const dirZ = Math.sin(angle);
+      const halfW = width * 0.46;
+
+      const inX = sx - dirX * halfW;
+      const inZ = sz - dirZ * halfW;
+      const outX = sx + dirX * halfW;
+      const outZ = sz + dirZ * halfW;
+
+      innerRailPts.push(new THREE.Vector3(inX, sy + 1.05, inZ));
+      outerRailPts.push(new THREE.Vector3(outX, sy + 1.05, outZ));
+
+      // Wrought-iron balusters on both sides
+      for (const [bx, bz] of [[inX, inZ], [outX, outZ]]) {
+        const baluster = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.85, 6), ironMat);
+        baluster.position.set(bx, sy + 0.63, bz);
+        stairGroup.add(baluster);
+      }
+    }
+
+    // Continuous curved dark wood handrails
+    const innerCurve = new THREE.CatmullRomCurve3(innerRailPts);
+    const outerCurve = new THREE.CatmullRomCurve3(outerRailPts);
+    stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(innerCurve, 32, 0.042, 8, false), treadMat));
+    stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(outerCurve, 32, 0.042, 8, false), treadMat));
+
+    // Upper mezzanine balcony landing at the top of the far-left stairs
+    const landing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.26, 3.6), riserMat);
+    landing.position.set(-17.4, floorY + 3.95, 2.8);
+    stairGroup.add(landing);
+    hall.add(stairGroup);
+
+    // Hanging Vintage Distressed Cream 6-Arm Candelabra Chandelier
+    const chand = new THREE.Group();
+    chand.position.set(-3.5, ceilingY, 0);
+
+    const creamChandelierMat = new THREE.MeshStandardMaterial({
+      color: 0xd8cfc0,
+      roughness: 0.72,
+      metalness: 0.08,
+    });
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3d1,
+      emissive: 0xffc864,
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+    });
+
+    // Ceiling medallion & suspension chain
+    const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.08, 16), creamChandelierMat);
+    canopy.position.y = -0.04;
+    chand.add(canopy);
+
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6), creamChandelierMat);
+    chain.position.y = -0.5;
+    chand.add(chain);
+
+    const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 8, 16), creamChandelierMat);
+    topLoop.position.y = -0.98;
+    chand.add(topLoop);
+
+    // Turned central spindle column & bottom finial
+    const spindlePoints = [
+      new THREE.Vector2(0.0, -1.04),
+      new THREE.Vector2(0.16, -1.08),
+      new THREE.Vector2(0.12, -1.16),
+      new THREE.Vector2(0.09, -1.48),
+      new THREE.Vector2(0.14, -1.78),
+      new THREE.Vector2(0.18, -1.92),
+      new THREE.Vector2(0.1, -2.05),
+      new THREE.Vector2(0.07, -2.14),
+      new THREE.Vector2(0.0, -2.22),
+    ];
+    const spindle = new THREE.Mesh(new THREE.LatheGeometry(spindlePoints, 16), creamChandelierMat);
+    chand.add(spindle);
+
+    // 6 curved scrolled arms + candle holders + glowing bulbs
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const armGroup = new THREE.Group();
+      armGroup.rotation.y = angle;
+
+      // Lower curved S-arm
+      const lowerCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.12, -1.78, 0),
+        new THREE.Vector3(0.32, -2.08, 0),
+        new THREE.Vector3(0.62, -2.04, 0),
+        new THREE.Vector3(0.76, -1.76, 0),
+      ]);
+      const armMesh = new THREE.Mesh(new THREE.TubeGeometry(lowerCurve, 14, 0.022, 8, false), creamChandelierMat);
+      armGroup.add(armMesh);
+
+      // Upper decorative scroll loop
+      const upperCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.11, -1.18, 0),
+        new THREE.Vector3(0.34, -1.12, 0),
+        new THREE.Vector3(0.42, -1.42, 0),
+        new THREE.Vector3(0.24, -1.62, 0),
+        new THREE.Vector3(0.13, -1.72, 0),
+      ]);
+      const scrollMesh = new THREE.Mesh(new THREE.TubeGeometry(upperCurve, 14, 0.016, 6, false), creamChandelierMat);
+      armGroup.add(scrollMesh);
+
+      // Candle cup, sleeve, and glowing flame bulb
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.045, 0.09, 12), creamChandelierMat);
+      cup.position.set(0.76, -1.72, 0);
+      armGroup.add(cup);
+
+      const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.24, 10), creamChandelierMat);
+      candle.position.set(0.76, -1.56, 0);
+      armGroup.add(candle);
+
+      const bulb = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.11, 10), bulbMat);
+      bulb.position.set(0.76, -1.39, 0);
+      armGroup.add(bulb);
+
+      chand.add(armGroup);
+    }
+
+    const chandLight = new THREE.PointLight(0xffb454, 6.2, 28, 1.35);
+    chandLight.position.y = -1.65;
+    chand.add(chandLight);
+    hall.add(chand);
+
+    // Side wooden table & vintage lantern near entrance (Pic 2 reference)
+    const sideTable = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 0.7), woodMat);
+    sideTable.position.set(2.5, floorY + 0.425, -4.9);
+    hall.add(sideTable);
+
+    // Immediate-Left: Colonial Kitchen (z: +5.5 to +13.3, x: +0.2 to +7.2)
+    // Inspired by dark sage-green shaker cabinetry, white marble counters, island, apron sink & brass pendants
+    const darkHardwoodMat = new THREE.MeshStandardMaterial({ color: 0x241710, roughness: 0.72 });
+    const sageCabinetMat = new THREE.MeshStandardMaterial({ color: 0x38473c, roughness: 0.78 });
+    const creamCabinetMat = new THREE.MeshStandardMaterial({ color: 0xa6a399, roughness: 0.8 });
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xc9c5bc, roughness: 0.42, metalness: 0.05 });
+    const sinkPorcelainMat = new THREE.MeshStandardMaterial({ color: 0xd8d5ce, roughness: 0.35 });
+    const stoveMat = new THREE.MeshStandardMaterial({ color: 0x181a1e, roughness: 0.55, metalness: 0.45 });
+    const rugMat = new THREE.MeshStandardMaterial({ color: 0x4b1d1b, roughness: 0.94 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x1a2838,
+      roughness: 0.2,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.55,
+    });
+
+    const kitchenFloor = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 7.8), darkHardwoodMat);
+    kitchenFloor.rotation.x = -Math.PI / 2;
+    kitchenFloor.position.set(3.7, floorY, 9.4);
+    hall.add(kitchenFloor);
+
+    // Two vintage runner rugs on the hardwood floor
+    for (const rz of [8.2, 11.1]) {
+      const kRug = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.15), rugMat);
+      kRug.rotation.x = -Math.PI / 2;
+      kRug.position.set(3.7, floorY + 0.01, rz);
+      hall.add(kRug);
+    }
+
+    const kitchenCeil = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 7.8), creamCabinetMat);
+    kitchenCeil.rotation.x = Math.PI / 2;
+    kitchenCeil.position.set(3.7, ceilingY, 9.4);
+    hall.add(kitchenCeil);
+
+    const kBack = new THREE.Mesh(new THREE.PlaneGeometry(7.0, wallH), sageCabinetMat);
+    kBack.rotation.y = Math.PI;
+    kBack.position.set(3.7, floorY + wallH / 2, 13.3);
+    hall.add(kBack);
+
+    const kLeft = new THREE.Mesh(new THREE.PlaneGeometry(7.8, wallH), sageCabinetMat);
+    kLeft.rotation.y = Math.PI / 2;
+    kLeft.position.set(0.2, floorY + wallH / 2, 9.4);
+    hall.add(kLeft);
+
+    const kRight = new THREE.Mesh(new THREE.PlaneGeometry(7.8, wallH), sageCabinetMat);
+    kRight.rotation.y = -Math.PI / 2;
+    kRight.position.set(frontX, floorY + wallH / 2, 9.4);
+    hall.add(kRight);
+
+    // Back wall base cabinets & marble counter (z = 12.8)
+    const backCounterBase = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.92, 0.95), sageCabinetMat);
+    backCounterBase.position.set(3.7, floorY + 0.46, 12.82);
+    hall.add(backCounterBase);
+
+    const backMarbleTop = new THREE.Mesh(new THREE.BoxGeometry(6.85, 0.07, 1.02), marbleMat);
+    backMarbleTop.position.set(3.7, floorY + 0.95, 12.8);
+    hall.add(backMarbleTop);
+
+    // Farmhouse white apron sink & brass faucet
+    const apronSink = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.36, 0.72), sinkPorcelainMat);
+    apronSink.position.set(3.7, floorY + 0.84, 12.66);
+    hall.add(apronSink);
+
+    const faucetStem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.34, 8), brassMat);
+    faucetStem.position.set(3.7, floorY + 1.12, 13.02);
+    hall.add(faucetStem);
+
+    // 3-pane Colonial Window above the sink
+    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.65, 0.14), creamCabinetMat);
+    winFrame.position.set(3.7, floorY + 2.35, 13.24);
+    hall.add(winFrame);
+
+    for (const wx of [2.85, 3.7, 4.55]) {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.4), glassMat);
+      pane.rotation.y = Math.PI;
+      pane.position.set(wx, floorY + 2.35, 13.16);
+      hall.add(pane);
+    }
+
+    // Tall corner hutch cabinets flanking the window (cream on left, sage on right)
+    const leftHutch = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.5, 0.75), creamCabinetMat);
+    leftHutch.position.set(0.9, floorY + 2.22, 12.9);
+    hall.add(leftHutch);
+
+    const rightHutch = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.5, 0.75), sageCabinetMat);
+    rightHutch.position.set(6.5, floorY + 2.22, 12.9);
+    hall.add(rightHutch);
+
+    // Left wall base cabinets, marble counter, black range/oven & upper wall cabinets
+    const leftBase = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.92, 6.2), sageCabinetMat);
+    leftBase.position.set(0.68, floorY + 0.46, 9.6);
+    hall.add(leftBase);
+
+    const leftTop = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.07, 6.25), marbleMat);
+    leftTop.position.set(0.7, floorY + 0.95, 9.6);
+    hall.add(leftTop);
+
+    const rangeOven = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.96, 1.25), stoveMat);
+    rangeOven.position.set(0.72, floorY + 0.48, 9.2);
+    hall.add(rangeOven);
+
+    const upperLeftCab = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.5, 4.4), sageCabinetMat);
+    upperLeftCab.position.set(0.52, floorY + 2.45, 9.6);
+    hall.add(upperLeftCab);
+
+    // Central Colonial Kitchen Island (sage base + white marble slab + wooden cutting board)
+    const islandBase = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.92, 2.8), sageCabinetMat);
+    islandBase.position.set(4.1, floorY + 0.46, 9.5);
+    hall.add(islandBase);
+
+    const islandTop = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.08, 2.98), marbleMat);
+    islandTop.position.set(4.1, floorY + 0.96, 9.5);
+    hall.add(islandTop);
+
+    const cuttingBoard = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.95), woodMat);
+    cuttingBoard.position.set(4.0, floorY + 1.02, 9.5);
+    hall.add(cuttingBoard);
+
+    const copperMat = new THREE.MeshStandardMaterial({ color: 0xb86b35, metalness: 0.72, roughness: 0.35 });
+    const kettle = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), copperMat);
+    kettle.scale.set(1, 0.8, 1);
+    kettle.position.set(0.7, floorY + 1.12, 7.6);
+    hall.add(kettle);
+
+    // Two Hanging Brass & Glass Pendant Lanterns over the island
+    for (const pz of [8.7, 10.3]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), brassMat);
+      rod.position.set(4.1, ceilingY - 0.9, pz);
+      hall.add(rod);
+
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.42, 14), glassMat);
+      shade.position.set(4.1, ceilingY - 1.9, pz);
+      hall.add(shade);
+
+      const pendantLight = new THREE.PointLight(0xffb357, 3.2, 14, 1.5);
+      pendantLight.position.set(4.1, ceilingY - 1.9, pz);
+      hall.add(pendantLight);
+    }
 
     this.buildingGroup.add(hall);
+  }
+
+  setInteriorMode(isInside) {
+    if (this.mansionExterior) this.mansionExterior.visible = !isInside;
+    if (this.interiorGroup) this.interiorGroup.visible = this.doorOpened || isInside;
   }
 
   openFrontDoor() {
@@ -645,6 +1136,7 @@ export class NightForestWorld {
     this.doorOpening = true;
     this.doorAnimElapsed = 0;
     this.doorAnimProgress = 0;
+    if (this.interiorGroup) this.interiorGroup.visible = true;
     return true;
   }
 
