@@ -671,34 +671,61 @@ export class NightForestWorld {
     floorTex.wrapT = THREE.RepeatWrapping;
     floorTex.repeat.set(8, 5);
 
-    // Peeling mossy plaster + exposed ancient brick wall (Pic 2 reference)
+    // Old colonial green plaster faded into aged beige over time, with damp stains & cracks
     const wallCanvas = document.createElement('canvas');
     wallCanvas.width = 512;
     wallCanvas.height = 512;
     const wctx = wallCanvas.getContext('2d');
-    wctx.fillStyle = '#4a4b3e'; // aged damp plaster
+
+    // Base faded sage-beige gradient (warmer beige in middle, slightly greener/damper near top & bottom)
+    const wallGrad = wctx.createLinearGradient(0, 0, 0, 512);
+    wallGrad.addColorStop(0, '#4d523f');
+    wallGrad.addColorStop(0.35, '#686451');
+    wallGrad.addColorStop(0.75, '#625e4c');
+    wallGrad.addColorStop(1, '#3d3e31');
+    wctx.fillStyle = wallGrad;
     wctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 3200; i++) {
-      wctx.fillStyle = Math.random() > 0.4 ? 'rgba(30, 38, 24, 0.28)' : 'rgba(95, 92, 78, 0.22)';
-      wctx.fillRect(Math.random() * 512, Math.random() * 512, 6, 6);
+
+    // Subtle organic plaster mottling (remnants of old green paint & aged beige)
+    for (let i = 0; i < 6000; i++) {
+      const r = Math.random();
+      wctx.fillStyle =
+        r < 0.35
+          ? 'rgba(66, 76, 54, 0.18)'
+          : r < 0.7
+            ? 'rgba(118, 110, 88, 0.16)'
+            : 'rgba(34, 34, 26, 0.18)';
+      const sz = 4 + Math.random() * 10;
+      wctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
     }
-    // Exposed brick patches
-    for (let p = 0; p < 5; p++) {
-      const px = 40 + Math.random() * 360;
-      const py = 60 + Math.random() * 340;
-      const pw = 70 + Math.random() * 90;
-      const ph = 70 + Math.random() * 90;
-      wctx.fillStyle = '#4b2318';
-      wctx.fillRect(px, py, pw, ph);
-      wctx.strokeStyle = 'rgba(25, 14, 10, 0.7)';
-      wctx.lineWidth = 2;
-      for (let by = py; by < py + ph; by += 14) {
-        wctx.beginPath();
-        wctx.moveTo(px, by);
-        wctx.lineTo(px + pw, by);
-        wctx.stroke();
+
+    // Vertical damp water streaks from ceiling
+    for (let s = 0; s < 14; s++) {
+      const sx = Math.random() * 512;
+      const sh = 90 + Math.random() * 220;
+      const streak = wctx.createLinearGradient(0, 0, 0, sh);
+      streak.addColorStop(0, 'rgba(22, 24, 18, 0.45)');
+      streak.addColorStop(1, 'rgba(22, 24, 18, 0)');
+      wctx.fillStyle = streak;
+      wctx.fillRect(sx, 0, 8 + Math.random() * 14, sh);
+    }
+
+    // Hairline plaster cracks
+    wctx.strokeStyle = 'rgba(24, 23, 18, 0.55)';
+    wctx.lineWidth = 1.5;
+    for (let c = 0; c < 10; c++) {
+      let cx = Math.random() * 512;
+      let cy = Math.random() * 512;
+      wctx.beginPath();
+      wctx.moveTo(cx, cy);
+      for (let k = 0; k < 7; k++) {
+        cx += (Math.random() - 0.5) * 38;
+        cy += (Math.random() - 0.5) * 44;
+        wctx.lineTo(cx, cy);
       }
+      wctx.stroke();
     }
+
     const wallTex = new THREE.CanvasTexture(wallCanvas);
     wallTex.wrapS = THREE.RepeatWrapping;
     wallTex.wrapT = THREE.RepeatWrapping;
@@ -709,24 +736,200 @@ export class NightForestWorld {
 
   _createClosedRoomDoor(labelText) {
     const group = new THREE.Group();
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x261a12, roughness: 0.88 });
-    const doorMat = new THREE.MeshStandardMaterial({ color: 0x3b2214, roughness: 0.8 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc29b48, metalness: 0.7, roughness: 0.3 });
 
-    // Frame
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 3.1, 0.22), frameMat);
-    frame.position.y = 1.55;
-    group.add(frame);
+    // Aged greenish-beige stone surround matching the faded colonial walls
+    const stoneCanvas = document.createElement('canvas');
+    stoneCanvas.width = 256;
+    stoneCanvas.height = 256;
+    const sctx = stoneCanvas.getContext('2d');
+    sctx.fillStyle = '#585646';
+    sctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4500; i++) {
+      const v = 54 + Math.floor(Math.random() * 38);
+      const moss = Math.random() > 0.75 ? 8 : 0;
+      sctx.fillStyle = `rgb(${v},${v + moss},${Math.max(24, v - 14)})`;
+      sctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    }
+    // Stone block mortar seams & dark damp cracks
+    sctx.strokeStyle = 'rgba(10, 10, 9, 0.85)';
+    sctx.lineWidth = 2;
+    for (let y = 32; y < 256; y += 64) {
+      sctx.beginPath();
+      sctx.moveTo(0, y);
+      sctx.lineTo(256, y);
+      sctx.stroke();
+    }
+    for (let c = 0; c < 6; c++) {
+      let cx = Math.random() * 256;
+      let cy = Math.random() * 256;
+      sctx.beginPath();
+      sctx.moveTo(cx, cy);
+      for (let s = 0; s < 5; s++) {
+        cx += (Math.random() - 0.5) * 28;
+        cy += (Math.random() - 0.5) * 36;
+        sctx.lineTo(cx, cy);
+      }
+      sctx.stroke();
+    }
+    const stoneTex = new THREE.CanvasTexture(stoneCanvas);
+    stoneTex.wrapS = THREE.RepeatWrapping;
+    stoneTex.wrapT = THREE.RepeatWrapping;
 
-    // Door panel
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.9, 0.26), doorMat);
-    panel.position.y = 1.45;
-    group.add(panel);
+    // Dark rotting colonial wood texture + grime + scratch marks
+    const woodCanvas = document.createElement('canvas');
+    woodCanvas.width = 256;
+    woodCanvas.height = 512;
+    const wctx = woodCanvas.getContext('2d');
+    wctx.fillStyle = '#1e130c';
+    wctx.fillRect(0, 0, 256, 512);
+    for (let x = 0; x < 256; x += 3) {
+      const shade = 16 + Math.floor(Math.random() * 26);
+      wctx.fillStyle = `rgb(${shade + 10},${shade},${Math.max(6, shade - 8)})`;
+      wctx.fillRect(x, 0, 2, 512);
+    }
+    // Damp rot & soot gradient from bottom and edges
+    const rotGrad = wctx.createLinearGradient(0, 512, 0, 180);
+    rotGrad.addColorStop(0, 'rgba(6, 5, 4, 0.82)');
+    rotGrad.addColorStop(1, 'rgba(6, 5, 4, 0)');
+    wctx.fillStyle = rotGrad;
+    wctx.fillRect(0, 0, 256, 512);
 
-    // Brass handle
-    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), brassMat);
-    handle.position.set(0.5, 1.32, 0.16);
-    group.add(handle);
+    // Subtle claw / gouge scratch marks near handle height
+    wctx.strokeStyle = 'rgba(62, 42, 28, 0.65)';
+    wctx.lineWidth = 2;
+    for (let s = 0; s < 4; s++) {
+      wctx.beginPath();
+      wctx.moveTo(48 + s * 9, 250 + s * 4);
+      wctx.lineTo(95 + s * 8, 295 + s * 6);
+      wctx.stroke();
+    }
+    const woodTex = new THREE.CanvasTexture(woodCanvas);
+
+    // Delicate corner cobweb texture
+    const webCanvas = document.createElement('canvas');
+    webCanvas.width = 128;
+    webCanvas.height = 128;
+    const cctx = webCanvas.getContext('2d');
+    cctx.strokeStyle = 'rgba(205, 210, 218, 0.45)';
+    cctx.lineWidth = 1.2;
+    for (let a = 0; a <= 6; a++) {
+      const ang = (a / 6) * (Math.PI * 0.5);
+      cctx.beginPath();
+      cctx.moveTo(0, 0);
+      cctx.lineTo(Math.cos(ang) * 124, Math.sin(ang) * 124);
+      cctx.stroke();
+    }
+    for (let r = 24; r <= 104; r += 20) {
+      cctx.beginPath();
+      cctx.arc(0, 0, r, 0, Math.PI * 0.5);
+      cctx.stroke();
+    }
+    const webTex = new THREE.CanvasTexture(webCanvas);
+
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: stoneTex,
+      bumpMap: stoneTex,
+      bumpScale: 0.06,
+      roughness: 0.96,
+    });
+    const corniceMat = new THREE.MeshStandardMaterial({ color: 0x24221e, roughness: 0.96 });
+    const doorWoodMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      bumpMap: woodTex,
+      bumpScale: 0.05,
+      roughness: 0.88,
+    });
+    const trimWoodMat = new THREE.MeshStandardMaterial({ color: 0x140c08, roughness: 0.92 });
+    const rustIronMat = new THREE.MeshStandardMaterial({ color: 0x2b1812, metalness: 0.55, roughness: 0.72 });
+    const cobwebMat = new THREE.MeshBasicMaterial({
+      map: webTex,
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
+    // Stone threshold step
+    const step = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 0.36), stoneMat);
+    step.position.set(0, 0.07, 0.02);
+    group.add(step);
+
+    // Left & right carved stone pilasters + base plinths
+    for (const sx of [-0.84, 0.84]) {
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.3), stoneMat);
+      plinth.position.set(sx, 0.32, 0.02);
+      group.add(plinth);
+
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.52, 0.24), stoneMat);
+      pilaster.position.set(sx, 1.74, 0.02);
+      group.add(pilaster);
+    }
+
+    // Heavy stone lintel & stepped overhanging cornice cap
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.38, 0.26), stoneMat);
+    lintel.position.set(0, 3.12, 0.02);
+    group.add(lintel);
+
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.18, 0.38), corniceMat);
+    cornice.position.set(0, 3.38, 0.06);
+    group.add(cornice);
+
+    // Main dark rotting wooden door leaf
+    const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.36, 2.8, 0.14), doorWoodMat);
+    doorLeaf.position.set(0, 1.54, 0.01);
+    group.add(doorLeaf);
+
+    // Upper carved panel frame
+    const upperFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.28, 0.18), trimWoodMat);
+    upperFrame.position.set(0, 2.16, 0.02);
+    group.add(upperFrame);
+
+    const upperInner = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.08, 0.2), doorWoodMat);
+    upperInner.position.set(0, 2.16, 0.02);
+    group.add(upperInner);
+
+    // Middle horizontal rail molding
+    const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.16, 0.19), trimWoodMat);
+    midRail.position.set(0, 1.32, 0.02);
+    group.add(midRail);
+
+    // Lower square diamond-bevel panel
+    const lowerFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.72, 0.18), trimWoodMat);
+    lowerFrame.position.set(0, 0.76, 0.02);
+    group.add(lowerFrame);
+
+    const lowerDiamond = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.08, 4), doorWoodMat);
+    lowerDiamond.rotation.x = Math.PI / 2;
+    lowerDiamond.rotation.y = Math.PI / 4;
+    lowerDiamond.position.set(0, 0.76, 0.12);
+    group.add(lowerDiamond);
+
+    // Rusted iron hinges on the right edge
+    for (const hy of [0.65, 1.65, 2.55]) {
+      const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.16), rustIronMat);
+      hinge.position.set(0.56, hy, 0.02);
+      group.add(hinge);
+    }
+
+    // Angled rusted iron lever handle & heavy latch on the left side
+    const handlePlate = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.04), rustIronMat);
+    handlePlate.position.set(-0.5, 1.46, 0.1);
+    group.add(handlePlate);
+
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.05), rustIronMat);
+    lever.rotation.z = -0.35;
+    lever.position.set(-0.44, 1.44, 0.13);
+    group.add(lever);
+
+    // Corner cobwebs in upper corners of the doorway
+    const webLeft = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), cobwebMat);
+    webLeft.position.set(-0.37, 2.62, 0.11);
+    group.add(webLeft);
+
+    const webRight = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), cobwebMat);
+    webRight.rotation.y = Math.PI;
+    webRight.position.set(0.4, 2.65, 0.11);
+    group.add(webRight);
 
     return group;
   }
