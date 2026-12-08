@@ -24,6 +24,13 @@ export class AudioManager {
     this.footstepAudio.volume = 0.5;
     this.footstepAudio.preload = 'auto';
 
+    this.mansionAudio = new Audio('/sounds/mansionsound.mpeg');
+    this.mansionAudio.loop = true;
+    this.mansionAudio.volume = 0.55;
+    this.mansionAudio.preload = 'auto';
+
+    this.isInsideMansion = false;
+
     this.isStarted = false;
     this.lastStepTime = 0;
   }
@@ -65,6 +72,18 @@ export class AudioManager {
 
   setAmbienceVolume(vol) {
     this.envAudio.volume = Math.max(0, Math.min(1, vol));
+  }
+
+  setInsideMansion(isInside) {
+    if (this.isInsideMansion === isInside) return;
+    this.isInsideMansion = isInside;
+    if (isInside) {
+      this.envAudio.volume = 0.08;
+      this.mansionAudio.play().catch(() => {});
+    } else {
+      this.mansionAudio.pause();
+      this.envAudio.volume = 0.55;
+    }
   }
 
   playFootstep(isRunning) {

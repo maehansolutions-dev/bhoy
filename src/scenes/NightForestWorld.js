@@ -937,6 +937,69 @@ export class NightForestWorld {
     return group;
   }
 
+  _createTerracottaUrn() {
+    const urn = new THREE.Group();
+    const clayMat = new THREE.MeshStandardMaterial({
+      color: 0x9b5236,
+      roughness: 0.86,
+      metalness: 0.04,
+    });
+    const darkClayMat = new THREE.MeshStandardMaterial({
+      color: 0x6f3823,
+      roughness: 0.9,
+      metalness: 0.04,
+    });
+
+    // Square plinth base
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.68), darkClayMat);
+    plinth.position.y = 0.06;
+    urn.add(plinth);
+
+    // Lathe-turned classical amphora profile (pedestal, fluted bowl, belly, neck, rim, lid & finial)
+    const pts = [
+      new THREE.Vector2(0.0, 0.12),
+      new THREE.Vector2(0.26, 0.14),
+      new THREE.Vector2(0.16, 0.24),
+      new THREE.Vector2(0.09, 0.42),
+      new THREE.Vector2(0.15, 0.48),
+      new THREE.Vector2(0.11, 0.54),
+      new THREE.Vector2(0.28, 0.72),
+      new THREE.Vector2(0.36, 0.94),
+      new THREE.Vector2(0.35, 1.16),
+      new THREE.Vector2(0.24, 1.32),
+      new THREE.Vector2(0.18, 1.46),
+      new THREE.Vector2(0.28, 1.56),
+      new THREE.Vector2(0.29, 1.6),
+      new THREE.Vector2(0.16, 1.68),
+      new THREE.Vector2(0.05, 1.82),
+      new THREE.Vector2(0.09, 1.88),
+      new THREE.Vector2(0.05, 1.96),
+      new THREE.Vector2(0.0, 2.02),
+    ];
+    const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 20), clayMat);
+    urn.add(body);
+
+    // Decorative fluted collar ring around the shoulder
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 8, 20), darkClayMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 1.22;
+    urn.add(collar);
+
+    // Twin curved amphora handles
+    for (const side of [-1, 1]) {
+      const handleCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.2, 1.48, 0),
+        new THREE.Vector3(side * 0.36, 1.5, 0),
+        new THREE.Vector3(side * 0.4, 1.26, 0),
+        new THREE.Vector3(side * 0.34, 1.04, 0),
+      ]);
+      const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 14, 0.026, 8, false), clayMat);
+      urn.add(handle);
+    }
+
+    return urn;
+  }
+
   _buildManorInterior(frontX = 5.0) {
     const { floorTex, wallTex } = this._createInteriorTextures();
     const hall = new THREE.Group();
@@ -944,7 +1007,7 @@ export class NightForestWorld {
     this.interiorGroup = hall;
 
     const floorY = 0.92;
-    const ceilingY = 6.2;
+    const ceilingY = 7.8;
     const wallH = ceilingY - floorY;
     const backX = -19;
     const hallLen = frontX - backX;
@@ -1085,15 +1148,37 @@ export class NightForestWorld {
     stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(innerCurve, 32, 0.042, 8, false), treadMat));
     stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(outerCurve, 32, 0.042, 8, false), treadMat));
 
-    // Upper mezzanine balcony landing at the top of the far-left stairs
-    const landing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.26, 3.6), riserMat);
-    landing.position.set(-17.4, floorY + 3.95, 2.8);
+    // Upper mezzanine 2nd-floor balcony landing at the top of the far-left stairs (y = floorY + 3.74 = 4.66)
+    const topY = floorY + 3.74;
+    const landing = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 6.8), riserMat);
+    landing.position.set(-16.7, topY - 0.12, 1.4);
     stairGroup.add(landing);
+
+    // 2nd-floor balcony railing along the open +X and -Z edges
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 4.2), treadMat);
+    railTop.position.set(-14.45, topY + 0.95, 0.1);
+    stairGroup.add(railTop);
+    for (let rz = -1.8; rz <= 2.0; rz += 0.45) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.95, 6), ironMat);
+      post.position.set(-14.45, topY + 0.47, rz);
+      stairGroup.add(post);
+    }
+    const endRail = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.08, 0.08), treadMat);
+    endRail.position.set(-16.7, topY + 0.95, -1.95);
+    stairGroup.add(endRail);
+
     hall.add(stairGroup);
+
+    // Two Ornate Terracotta Amphora Urns in the two corners beside the staircase
+    for (const uz of [4.7, -4.7]) {
+      const urn = this._createTerracottaUrn();
+      urn.position.set(-18.2, floorY, uz);
+      hall.add(urn);
+    }
 
     // Hanging Vintage Distressed Cream 6-Arm Candelabra Chandelier
     const chand = new THREE.Group();
-    chand.position.set(-3.5, ceilingY, 0);
+    chand.position.set(-3.5, ceilingY - 1.2, 0);
 
     const creamChandelierMat = new THREE.MeshStandardMaterial({
       color: 0xd8cfc0,
@@ -1349,6 +1434,38 @@ export class NightForestWorld {
   setInteriorMode(isInside) {
     if (this.mansionExterior) this.mansionExterior.visible = !isInside;
     if (this.interiorGroup) this.interiorGroup.visible = this.doorOpened || isInside;
+  }
+
+  getInteriorFloorY(worldX, worldZ, currentFloorY = 0.92) {
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    const groundY = 0.92;
+    const topY = 0.92 + 3.74;
+
+    // 2nd-floor balcony landing (only if Sneha is already high enough on the stairs/balcony)
+    if (currentFloorY >= 3.1 && lx >= -19.0 && lx <= -14.4 && lz >= -1.9 && lz <= 4.8) {
+      return topY;
+    }
+
+    // Curved staircase arc around (pivotX = -15.6, pivotZ = 1.4)
+    const dx = lx - -15.6;
+    const dz = lz - 1.4;
+    const dist = Math.hypot(dx, dz);
+    const ang = Math.atan2(dz, dx);
+
+    if (dist >= 1.85 && dist <= 4.4 && ang >= -0.22 && ang <= Math.PI * 0.94) {
+      const t = Math.max(0, Math.min(1, ang / (Math.PI * 0.85)));
+      const stairY = groundY + t * 3.74;
+      if (Math.abs(stairY - currentFloorY) <= 1.35) {
+        return stairY;
+      }
+    }
+
+    // Ground floor (also prevents dropping through when walking off the stair edge at low height)
+    if (currentFloorY > groundY + 1.25) {
+      return currentFloorY;
+    }
+    return groundY;
   }
 
   updateInteriorLights(elapsedSec) {

@@ -97,6 +97,7 @@ class HorrorGame {
     this.stamina = 100;
     this.bobTimer = 0;
     this.flashlightOn = true;
+    this.interiorFloorY = 0.92;
 
     this.lastTime = performance.now();
 
@@ -378,6 +379,7 @@ class HorrorGame {
       this.playerPos.x < mansionBaseX + 7.0;
 
     this.world.setInteriorMode(insideManor);
+    this.audio.setInsideMansion(insideManor);
 
     let minX = mansionBaseX + 11.5;
     if (insideManor) {
@@ -400,14 +402,29 @@ class HorrorGame {
       this.playerPos.z = Math.max(MANSION_Z - 24, Math.min(MANSION_Z + 24, this.playerPos.z));
     }
 
-    // Step up onto the porch stairs & foyer floor
+    // Step up onto the porch stairs, interior ground floor, or climbable 2nd-floor staircase
     let eyeHeight = 1.65;
-    const stairStart = cx + MANSION_OFFSET_X + 11.2;
+    const stairStart = mansionBaseX + 11.2;
     if (insideManor) {
-      eyeHeight = 2.6;
+      const targetFloorY = this.world.getInteriorFloorY(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      this.interiorFloorY += (targetFloorY - this.interiorFloorY) * Math.min(1, dt * 14);
+      eyeHeight = this.interiorFloorY + 1.68;
+
+      if (this.interiorFloorY >= 4.1) {
+        this.hudPhaseLabel.textContent = 'Second Floor Balcony — Plot No 6';
+      } else {
+        this.hudPhaseLabel.textContent = 'Inside Plot No 6 Manor';
+      }
     } else if (onStairsCorridor && this.playerPos.x < stairStart) {
+      this.interiorFloorY = 0.92;
       const climb = Math.min(0.95, (stairStart - this.playerPos.x) * 0.28);
       eyeHeight += climb;
+    } else {
+      this.interiorFloorY = 0.92;
     }
 
     const nearDoor = onStairsCorridor && this.playerPos.x <= cx + MANSION_OFFSET_X + 9.5;
