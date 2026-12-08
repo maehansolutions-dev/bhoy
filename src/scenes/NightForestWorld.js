@@ -36,6 +36,10 @@ export class NightForestWorld {
     this.chandLight = null;
     this.chandBulbMat = null;
     this.kitchenLights = [];
+    this.clockObject = null;
+    this.clockPendulum = null;
+    this.pendulumAngle = 0.08;
+    this.pendulumVel = 0.0;
     this.doorNodes = [];
     this.doorPivot = null;
     this.doorOpened = false;
@@ -1000,6 +1004,135 @@ export class NightForestWorld {
     return urn;
   }
 
+  _createGrandfatherClock() {
+    const clock = new THREE.Group();
+    const mahogMat = new THREE.MeshStandardMaterial({ color: 0x3b1812, roughness: 0.58 });
+    const darkMahogMat = new THREE.MeshStandardMaterial({ color: 0x240d0a, roughness: 0.72 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4a448, metalness: 0.78, roughness: 0.3 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x10141a,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+    });
+
+    // Stepped plinth base
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.46, 0.48), mahogMat);
+    plinth.position.y = 0.23;
+    clock.add(plinth);
+
+    const baseTrim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.06, 0.52), darkMahogMat);
+    baseTrim.position.y = 0.48;
+    clock.add(baseTrim);
+
+    // Waist cabinet (back & sides around pendulum recess)
+    const waistBack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.38, 0.12), darkMahogMat);
+    waistBack.position.set(0, 1.2, -0.14);
+    clock.add(waistBack);
+
+    for (const sx of [-0.3, 0.3]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.38, 0.38), mahogMat);
+      side.position.set(sx, 1.2, 0.0);
+      clock.add(side);
+    }
+
+    // Lower glass door
+    const waistGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 1.28), glassMat);
+    waistGlass.position.set(0, 1.2, 0.195);
+    clock.add(waistGlass);
+
+    // Twin brass weights inside waist
+    for (const wx of [-0.15, 0.15]) {
+      const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.34, 10), brassMat);
+      weight.position.set(wx, 1.48, 0.05);
+      clock.add(weight);
+    }
+
+    // Swinging brass pendulum
+    const pendPivot = new THREE.Group();
+    pendPivot.position.set(0, 1.78, 0.08);
+    const pendRod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.92, 6), brassMat);
+    pendRod.position.y = -0.46;
+    pendPivot.add(pendRod);
+    const pendBob = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 18), brassMat);
+    pendBob.rotation.x = Math.PI / 2;
+    pendBob.position.y = -0.94;
+    pendPivot.add(pendBob);
+    this.clockPendulum = pendPivot;
+    clock.add(pendPivot);
+
+    // Mid waist molding
+    const midTrim = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.07, 0.48), darkMahogMat);
+    midTrim.position.y = 1.92;
+    clock.add(midTrim);
+
+    // Upper clock hood
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.44), mahogMat);
+    hood.position.y = 2.31;
+    clock.add(hood);
+
+    // Ornate Gold & Cream Clock Dial (canvas texture)
+    const dialCanvas = document.createElement('canvas');
+    dialCanvas.width = 256;
+    dialCanvas.height = 320;
+    const dctx = dialCanvas.getContext('2d');
+    dctx.fillStyle = '#c89b3c';
+    dctx.fillRect(0, 0, 256, 320);
+    // Moonphase arch at top
+    dctx.fillStyle = '#182438';
+    dctx.beginPath();
+    dctx.arc(128, 86, 62, Math.PI, 0);
+    dctx.fill();
+    dctx.fillStyle = '#e5c158';
+    dctx.beginPath();
+    dctx.arc(128, 56, 20, 0, Math.PI * 2);
+    dctx.fill();
+    // Cream dial ring
+    dctx.fillStyle = '#e8dfc8';
+    dctx.beginPath();
+    dctx.arc(128, 204, 86, 0, Math.PI * 2);
+    dctx.fill();
+    dctx.strokeStyle = '#6b4d1b';
+    dctx.lineWidth = 4;
+    dctx.stroke();
+    // Clock hands (frozen near midnight)
+    dctx.strokeStyle = '#141414';
+    dctx.lineWidth = 5;
+    dctx.beginPath();
+    dctx.moveTo(128, 204);
+    dctx.lineTo(128, 134);
+    dctx.moveTo(128, 204);
+    dctx.lineTo(96, 178);
+    dctx.stroke();
+
+    const dialTex = new THREE.CanvasTexture(dialCanvas);
+    const dial = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.5, 0.6),
+      new THREE.MeshStandardMaterial({ map: dialTex, roughness: 0.45, metalness: 0.35 })
+    );
+    dial.position.set(0, 2.31, 0.225);
+    clock.add(dial);
+
+    // Swan-neck broken-arch pediment & central turned finial
+    const crownCornice = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.08, 0.5), darkMahogMat);
+    crownCornice.position.y = 2.71;
+    clock.add(crownCornice);
+
+    for (const side of [-1, 1]) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 8, 14, Math.PI * 0.9), mahogMat);
+      arch.position.set(side * 0.21, 2.77, 0.04);
+      arch.rotation.z = side === -1 ? 0.2 : -0.2;
+      clock.add(arch);
+    }
+
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 10), darkMahogMat);
+    finial.position.set(0, 2.9, 0.04);
+    clock.add(finial);
+
+    return clock;
+  }
+
   _buildManorInterior(frontX = 5.0) {
     const { floorTex, wallTex } = this._createInteriorTextures();
     const hall = new THREE.Group();
@@ -1024,6 +1157,49 @@ export class NightForestWorld {
     mainFloor.rotation.x = -Math.PI / 2;
     mainFloor.position.set(hallCenterX, floorY, 0);
     hall.add(mainFloor);
+
+    // Large vintage crimson-red carpet covering most of the ground-floor hall
+    const carpCanvas = document.createElement('canvas');
+    carpCanvas.width = 512;
+    carpCanvas.height = 512;
+    const cctx = carpCanvas.getContext('2d');
+    cctx.fillStyle = '#5c1416';
+    cctx.fillRect(0, 0, 512, 512);
+    // Outer & inner ornate gold-charcoal borders
+    cctx.strokeStyle = '#241410';
+    cctx.lineWidth = 28;
+    cctx.strokeRect(18, 18, 476, 476);
+    cctx.strokeStyle = '#9c7a3c';
+    cctx.lineWidth = 6;
+    cctx.strokeRect(38, 38, 436, 436);
+    cctx.strokeRect(52, 52, 408, 408);
+    // Subtle central diamond medallion & repeating motifs
+    cctx.fillStyle = '#3f0e10';
+    cctx.beginPath();
+    cctx.moveTo(256, 130);
+    cctx.lineTo(360, 256);
+    cctx.lineTo(256, 382);
+    cctx.lineTo(152, 256);
+    cctx.closePath();
+    cctx.fill();
+    cctx.strokeStyle = 'rgba(156, 122, 60, 0.5)';
+    cctx.lineWidth = 3;
+    cctx.stroke();
+    // Dust & age wear
+    for (let i = 0; i < 6500; i++) {
+      cctx.fillStyle = Math.random() > 0.5 ? 'rgba(20, 8, 8, 0.25)' : 'rgba(130, 50, 45, 0.14)';
+      cctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+    }
+    const carpTex = new THREE.CanvasTexture(carpCanvas);
+    carpTex.anisotropy = 4;
+
+    const hallCarpet = new THREE.Mesh(
+      new THREE.PlaneGeometry(hallLen - 3.2, 6.8),
+      new THREE.MeshStandardMaterial({ map: carpTex, roughness: 0.94 })
+    );
+    hallCarpet.rotation.x = -Math.PI / 2;
+    hallCarpet.position.set(hallCenterX + 0.6, floorY + 0.014, 0);
+    hall.add(hallCarpet);
 
     const mainCeiling = new THREE.Mesh(new THREE.PlaneGeometry(hallLen, 11), woodMat);
     mainCeiling.rotation.x = Math.PI / 2;
@@ -1078,9 +1254,46 @@ export class NightForestWorld {
     door2.rotation.y = Math.PI;
     hall.add(door2);
 
+    // Vintage puppet girl portrait hanging high on the left wall between Room 1 & Room 2 doors
+    const puppetTex = new THREE.TextureLoader().load('/assets/puppet_portrait.jpg');
+    const puppetGroup = new THREE.Group();
+    const ppFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(2.55, 1.9, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.78 })
+    );
+    puppetGroup.add(ppFrame);
+    const ppCanvas = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, 1.7),
+      new THREE.MeshStandardMaterial({ map: puppetTex, roughness: 0.85 })
+    );
+    ppCanvas.position.z = 0.045;
+    puppetGroup.add(ppCanvas);
+    puppetGroup.position.set(-7.5, floorY + 4.55, 5.42);
+    puppetGroup.rotation.y = Math.PI;
+    puppetGroup.rotation.z = -0.022;
+    hall.add(puppetGroup);
+
     const door3 = this._createClosedRoomDoor('Room 3');
     door3.position.set(-13.5, floorY, -5.45);
     hall.add(door3);
+
+    // Vintage sepia family portrait hanging on the right wall beside Room 3 door, slightly high & crooked
+    const portraitTex = new THREE.TextureLoader().load('/assets/family_portrait.jpg');
+    const portraitGroup = new THREE.Group();
+    const pFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(2.35, 1.75, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.78 })
+    );
+    portraitGroup.add(pFrame);
+    const pCanvas = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.15, 1.56),
+      new THREE.MeshStandardMaterial({ map: portraitTex, roughness: 0.85 })
+    );
+    pCanvas.position.z = 0.045;
+    portraitGroup.add(pCanvas);
+    portraitGroup.position.set(-10.5, floorY + 3.05, -5.42);
+    portraitGroup.rotation.z = 0.028;
+    hall.add(portraitGroup);
 
     const door4 = this._createClosedRoomDoor('Room 4');
     door4.position.set(-18.95, floorY, -2.5);
@@ -1270,10 +1483,12 @@ export class NightForestWorld {
     chand.add(chandLight);
     hall.add(chand);
 
-    // Side wooden table & vintage lantern near entrance (Pic 2 reference)
-    const sideTable = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 0.7), woodMat);
-    sideTable.position.set(2.5, floorY + 0.425, -4.9);
-    hall.add(sideTable);
+    // Entry on the right: Antique Mahogany Grandfather Clock with movable brass pendulum
+    const clock = this._createGrandfatherClock();
+    clock.position.set(frontX - 0.9, floorY, -4.75);
+    clock.rotation.y = -Math.PI / 5;
+    this.clockObject = clock;
+    hall.add(clock);
 
     // Immediate-Left: Colonial Kitchen (z: +5.5 to +13.3, x: +0.2 to +7.2)
     // Inspired by dark sage-green shaker cabinetry, white marble counters, island, apron sink & brass pendants
@@ -1468,7 +1683,19 @@ export class NightForestWorld {
     return groundY;
   }
 
-  updateInteriorLights(elapsedSec) {
+  pushClockPendulum() {
+    const dir = this.pendulumVel >= 0 ? 1 : -1;
+    this.pendulumVel += dir * 1.45;
+  }
+
+  getClockWorldPosition() {
+    if (!this.clockObject) return null;
+    const pos = new THREE.Vector3();
+    this.clockObject.getWorldPosition(pos);
+    return pos;
+  }
+
+  updateInteriorLights(elapsedSec, dt = 0.016) {
     if (!this.chandLight || !this.interiorGroup?.visible) return;
     // Barely-glowing eerie chandelier flicker with near-blackout sputters
     const wave =
@@ -1497,6 +1724,22 @@ export class NightForestWorld {
     }
     if (this.kitchenBulbMat) {
       this.kitchenBulbMat.emissiveIntensity = 0.35 * kFactor;
+    }
+
+    if (this.clockPendulum) {
+      // Movable physics-driven pendulum (gently ticks, swings wider when pushed with E)
+      const accel = -6.8 * Math.sin(this.pendulumAngle) - 0.14 * this.pendulumVel;
+      this.pendulumVel += accel * dt;
+      this.pendulumAngle += this.pendulumVel * dt;
+      // Clamp inside cabinet walls
+      if (this.pendulumAngle > 0.25) {
+        this.pendulumAngle = 0.25;
+        this.pendulumVel *= -0.65;
+      } else if (this.pendulumAngle < -0.25) {
+        this.pendulumAngle = -0.25;
+        this.pendulumVel *= -0.65;
+      }
+      this.clockPendulum.rotation.z = this.pendulumAngle;
     }
   }
 

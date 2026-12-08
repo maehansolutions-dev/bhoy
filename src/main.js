@@ -160,6 +160,14 @@ class HorrorGame {
 
     this.controls.onOpenDoor = tryOpenDoor;
     this.openDoorBtn.addEventListener('click', tryOpenDoor);
+
+    this.controls.onInteract = () => {
+      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      const clockPos = this.world.getClockWorldPosition();
+      if (clockPos && Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z) < 3.4) {
+        this.world.pushClockPendulum();
+      }
+    };
   }
 
   async _init() {
@@ -419,6 +427,13 @@ class HorrorGame {
       } else {
         this.hudPhaseLabel.textContent = 'Inside Plot No 6 Manor';
       }
+
+      const clockPos = this.world.getClockWorldPosition();
+      if (clockPos && Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z) < 3.2) {
+        this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
+      } else {
+        this.hudObjective.textContent = 'Explore the ground floor, kitchen, and 2nd-floor staircase';
+      }
     } else if (onStairsCorridor && this.playerPos.x < stairStart) {
       this.interiorFloorY = 0.92;
       const climb = Math.min(0.95, (stairStart - this.playerPos.x) * 0.28);
@@ -453,7 +468,7 @@ class HorrorGame {
     this.lastTime = now;
 
     this.world.updateDoorAnimation(dt);
-    this.world.updateInteriorLights(now * 0.001);
+    this.world.updateInteriorLights(now * 0.001, dt);
 
     if (this.state === STATE.DRIVING) {
       this._updateDriving(dt);
