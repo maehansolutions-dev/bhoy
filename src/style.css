@@ -113,12 +113,30 @@ body,
   grid-template-columns: 280px 1fr;
   gap: 24px;
   width: min(880px, 95vw);
+  max-height: 92vh;
+  overflow-y: auto;
   background: var(--panel-bg);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   padding: 24px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.85);
   backdrop-filter: blur(12px);
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .intro-container {
+    grid-template-columns: 180px 1fr;
+    gap: 14px;
+    padding: 14px;
+  }
+  .sneha-portrait {
+    height: 170px !important;
+  }
+  .dialogue-box {
+    font-size: 0.82rem;
+    padding: 10px 12px;
+    gap: 8px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -527,11 +545,65 @@ body,
   color: var(--accent-amber);
 }
 
-.controls-hint {
+  .controls-hint {
   font-size: 0.75rem;
   color: var(--text-muted);
   background: rgba(5, 7, 11, 0.72);
   padding: 6px 10px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Mobile Portrait Rotate Prompt */
+#rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  background: radial-gradient(circle at center, #1d1007 0%, #090503 75%, #030202 100%);
+}
+
+.rotate-phone-icon {
+  width: 74px;
+  height: 46px;
+  border: 3px solid var(--accent-amber);
+  border-radius: 10px;
+  margin-bottom: 22px;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.25);
+  animation: rotateHint 2.2s ease-in-out infinite;
+}
+
+@keyframes rotateHint {
+  0%, 20% {
+    transform: rotate(-90deg);
+  }
+  50%, 80% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+
+#rotate-overlay h2 {
+  font-size: 1.55rem;
+  letter-spacing: 0.14em;
+  color: #fde68a;
+  margin-bottom: 10px;
+}
+
+#rotate-overlay p {
+  font-size: 0.95rem;
+  color: #cbd5e1;
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  #rotate-overlay {
+    display: flex;
+  }
 }

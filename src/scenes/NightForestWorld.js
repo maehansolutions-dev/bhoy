@@ -42,6 +42,7 @@ export class NightForestWorld {
     this.pendulumVel = 0.0;
     this.doorNodes = [];
     this.doorPivot = null;
+    this.interactiveDoors = [];
     this.doorOpened = false;
     this.doorOpening = false;
     this.doorAnimElapsed = 0;
@@ -887,52 +888,57 @@ export class NightForestWorld {
     cornice.position.set(0, 3.38, 0.06);
     group.add(cornice);
 
+    // Hinged door leaf pivot (right edge x = 0.68) so Ctrl+B swings the door inward
+    const leafPivot = new THREE.Group();
+    leafPivot.position.set(0.68, 0, 0);
+    group.add(leafPivot);
+
     // Main dark rotting wooden door leaf
     const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.36, 2.8, 0.14), doorWoodMat);
-    doorLeaf.position.set(0, 1.54, 0.01);
-    group.add(doorLeaf);
+    doorLeaf.position.set(-0.68, 1.54, 0.01);
+    leafPivot.add(doorLeaf);
 
     // Upper carved panel frame
     const upperFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.28, 0.18), trimWoodMat);
-    upperFrame.position.set(0, 2.16, 0.02);
-    group.add(upperFrame);
+    upperFrame.position.set(-0.68, 2.16, 0.02);
+    leafPivot.add(upperFrame);
 
     const upperInner = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.08, 0.2), doorWoodMat);
-    upperInner.position.set(0, 2.16, 0.02);
-    group.add(upperInner);
+    upperInner.position.set(-0.68, 2.16, 0.02);
+    leafPivot.add(upperInner);
 
     // Middle horizontal rail molding
     const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.16, 0.19), trimWoodMat);
-    midRail.position.set(0, 1.32, 0.02);
-    group.add(midRail);
+    midRail.position.set(-0.68, 1.32, 0.02);
+    leafPivot.add(midRail);
 
     // Lower square diamond-bevel panel
     const lowerFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.72, 0.18), trimWoodMat);
-    lowerFrame.position.set(0, 0.76, 0.02);
-    group.add(lowerFrame);
+    lowerFrame.position.set(-0.68, 0.76, 0.02);
+    leafPivot.add(lowerFrame);
 
     const lowerDiamond = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.08, 4), doorWoodMat);
     lowerDiamond.rotation.x = Math.PI / 2;
     lowerDiamond.rotation.y = Math.PI / 4;
-    lowerDiamond.position.set(0, 0.76, 0.12);
-    group.add(lowerDiamond);
+    lowerDiamond.position.set(-0.68, 0.76, 0.12);
+    leafPivot.add(lowerDiamond);
 
     // Rusted iron hinges on the right edge
     for (const hy of [0.65, 1.65, 2.55]) {
       const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.16), rustIronMat);
-      hinge.position.set(0.56, hy, 0.02);
-      group.add(hinge);
+      hinge.position.set(0.56 - 0.68, hy, 0.02);
+      leafPivot.add(hinge);
     }
 
     // Angled rusted iron lever handle & heavy latch on the left side
     const handlePlate = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.04), rustIronMat);
-    handlePlate.position.set(-0.5, 1.46, 0.1);
-    group.add(handlePlate);
+    handlePlate.position.set(-0.5 - 0.68, 1.46, 0.1);
+    leafPivot.add(handlePlate);
 
     const lever = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.05), rustIronMat);
     lever.rotation.z = -0.35;
-    lever.position.set(-0.44, 1.44, 0.13);
-    group.add(lever);
+    lever.position.set(-0.44 - 0.68, 1.44, 0.13);
+    leafPivot.add(lever);
 
     // Corner cobwebs in upper corners of the doorway
     const webLeft = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), cobwebMat);
@@ -944,7 +950,7 @@ export class NightForestWorld {
     webRight.position.set(0.4, 2.65, 0.11);
     group.add(webRight);
 
-    return group;
+    return { group, leafPivot };
   }
 
   _createTerracottaUrn() {
@@ -1224,11 +1230,8 @@ export class NightForestWorld {
       hall.add(beam);
     }
 
-    // Back wall (x = -19)
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(11, wallH), wallMat);
-    backWall.rotation.y = Math.PI / 2;
-    backWall.position.set(backX, floorY + wallH / 2, 0);
-    hall.add(backWall);
+    // Segmented Back wall (x = -19) with doorway opening for Room 4 (z = -2.5)
+    this._buildSegmentedWallZ(hall, backX, -5.5, 5.5, floorY, wallH, [-2.5], wallMat, Math.PI / 2);
 
     // Front interior wall strictly behind exterior doorway, aligned exactly to doorBox
     const leftSpan = Math.max(0.5, 5.5 - doorMaxZ);
@@ -1267,29 +1270,25 @@ export class NightForestWorld {
     entryCornice.position.set(frontX - 0.08, doorTopY + 0.3, doorCenterZ);
     hall.add(entryCornice);
 
-    // Right wall (z = -5.5)
-    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(hallLen, wallH), wallMat);
-    rightWall.position.set(hallCenterX, floorY + wallH / 2, -5.5);
-    hall.add(rightWall);
+    // Segmented Right wall (z = -5.5) with doorway opening for Room 3 (x = -13.5)
+    this._buildSegmentedWallX(hall, -5.5, backX, frontX, floorY, wallH, [-13.5], wallMat, 0);
 
-    // Left wall (z = +5.5) — ends at x = 0.2 so the entire Colonial Kitchen archway (x: 0.2 to frontX) is wide open!
+    // Segmented Left wall (z = +5.5, ends at x = 0.2 for Kitchen) with doorway openings for Room 1 (-5.5) & Room 2 (-9.5)
     const kitchenStartX = 0.2;
-    const leftWallLen = kitchenStartX - backX;
-    const leftCorridorWall = new THREE.Mesh(new THREE.PlaneGeometry(leftWallLen, wallH), wallMat);
-    leftCorridorWall.rotation.y = Math.PI;
-    leftCorridorWall.position.set(backX + leftWallLen * 0.5, floorY + wallH / 2, 5.5);
-    hall.add(leftCorridorWall);
+    this._buildSegmentedWallX(hall, 5.5, backX, kitchenStartX, floorY, wallH, [-9.5, -5.5], wallMat, Math.PI);
 
-    // 4 Closed Room Doors along the ground-floor corridor
-    const door1 = this._createClosedRoomDoor('Room 1');
-    door1.position.set(-5.5, floorY, 5.45);
-    door1.rotation.y = Math.PI;
-    hall.add(door1);
+    // 4 Interactive Room Doors along the ground-floor corridor (all openable by Ctrl+B)
+    const door1Obj = this._createClosedRoomDoor('Room 1');
+    door1Obj.group.position.set(-5.5, floorY, 5.45);
+    door1Obj.group.rotation.y = Math.PI;
+    hall.add(door1Obj.group);
+    this._registerRoomDoor('room1', door1Obj.leafPivot, -5.5, 5.45, 1.6);
 
-    const door2 = this._createClosedRoomDoor('Room 2');
-    door2.position.set(-9.5, floorY, 5.45);
-    door2.rotation.y = Math.PI;
-    hall.add(door2);
+    const door2Obj = this._createClosedRoomDoor('Room 2');
+    door2Obj.group.position.set(-9.5, floorY, 5.45);
+    door2Obj.group.rotation.y = Math.PI;
+    hall.add(door2Obj.group);
+    this._registerRoomDoor('room2', door2Obj.leafPivot, -9.5, 5.45, 1.6);
 
     // Vintage puppet girl portrait hanging high on the left wall between Room 1 & Room 2 doors
     const puppetTex = new THREE.TextureLoader().load('/assets/puppet_portrait.jpg');
@@ -1310,9 +1309,10 @@ export class NightForestWorld {
     puppetGroup.rotation.z = -0.022;
     hall.add(puppetGroup);
 
-    const door3 = this._createClosedRoomDoor('Room 3');
-    door3.position.set(-13.5, floorY, -5.45);
-    hall.add(door3);
+    const door3Obj = this._createClosedRoomDoor('Room 3');
+    door3Obj.group.position.set(-13.5, floorY, -5.45);
+    hall.add(door3Obj.group);
+    this._registerRoomDoor('room3', door3Obj.leafPivot, -13.5, -5.45, -1.6);
 
     // Vintage sepia family portrait hanging on the right wall beside Room 3 door, slightly high & crooked
     const portraitTex = new THREE.TextureLoader().load('/assets/family_portrait.jpg');
@@ -1332,10 +1332,11 @@ export class NightForestWorld {
     portraitGroup.rotation.z = 0.028;
     hall.add(portraitGroup);
 
-    const door4 = this._createClosedRoomDoor('Room 4');
-    door4.position.set(-18.95, floorY, -2.5);
-    door4.rotation.y = Math.PI / 2;
-    hall.add(door4);
+    const door4Obj = this._createClosedRoomDoor('Room 4');
+    door4Obj.group.position.set(-18.95, floorY, -2.5);
+    door4Obj.group.rotation.y = Math.PI / 2;
+    hall.add(door4Obj.group);
+    this._registerRoomDoor('room4', door4Obj.leafPivot, -18.95, -2.5, -1.6);
 
     // Sweeping Curved Colonial Staircase at the far left end of the hall (x: -18.5 to -12.5, z: +1.5 to +5.2)
     // White/cream risers, dark walnut treads, wrought-iron balusters & curved wood handrails
@@ -1680,7 +1681,914 @@ export class NightForestWorld {
       hall.add(pendantLight);
     }
 
+    this._buildSideRooms(hall, floorY, ceilingY, wallMat, woodMat, glassMat, brassMat);
     this.buildingGroup.add(hall);
+  }
+
+  _buildSegmentedWallX(parent, zPos, xStart, xEnd, floorY, wallH, doorXs, mat, rotY) {
+    const sorted = [...doorXs].sort((a, b) => a - b);
+    const doorHalf = 0.68;
+    const doorH = 2.84;
+    let cursor = xStart;
+
+    for (const dx of sorted) {
+      const segLen = dx - doorHalf - cursor;
+      if (segLen > 0.05) {
+        const seg = new THREE.Mesh(new THREE.PlaneGeometry(segLen, wallH), mat);
+        seg.rotation.y = rotY;
+        seg.position.set(cursor + segLen * 0.5, floorY + wallH * 0.5, zPos);
+        parent.add(seg);
+      }
+      // Header above doorway
+      const headH = wallH - doorH;
+      const head = new THREE.Mesh(new THREE.PlaneGeometry(doorHalf * 2, headH), mat);
+      head.rotation.y = rotY;
+      head.position.set(dx, floorY + doorH + headH * 0.5, zPos);
+      parent.add(head);
+
+      cursor = dx + doorHalf;
+    }
+
+    const tailLen = xEnd - cursor;
+    if (tailLen > 0.05) {
+      const tail = new THREE.Mesh(new THREE.PlaneGeometry(tailLen, wallH), mat);
+      tail.rotation.y = rotY;
+      tail.position.set(cursor + tailLen * 0.5, floorY + wallH * 0.5, zPos);
+      parent.add(tail);
+    }
+  }
+
+  _buildSegmentedWallZ(parent, xPos, zStart, zEnd, floorY, wallH, doorZs, mat, rotY) {
+    const sorted = [...doorZs].sort((a, b) => a - b);
+    const doorHalf = 0.68;
+    const doorH = 2.84;
+    let cursor = zStart;
+
+    for (const dz of sorted) {
+      const segLen = dz - doorHalf - cursor;
+      if (segLen > 0.05) {
+        const seg = new THREE.Mesh(new THREE.PlaneGeometry(segLen, wallH), mat);
+        seg.rotation.y = rotY;
+        seg.position.set(xPos, floorY + wallH * 0.5, cursor + segLen * 0.5);
+        parent.add(seg);
+      }
+      const headH = wallH - doorH;
+      const head = new THREE.Mesh(new THREE.PlaneGeometry(doorHalf * 2, headH), mat);
+      head.rotation.y = rotY;
+      head.position.set(xPos, floorY + doorH + headH * 0.5, dz);
+      parent.add(head);
+
+      cursor = dz + doorHalf;
+    }
+
+    const tailLen = zEnd - cursor;
+    if (tailLen > 0.05) {
+      const tail = new THREE.Mesh(new THREE.PlaneGeometry(tailLen, wallH), mat);
+      tail.rotation.y = rotY;
+      tail.position.set(xPos, floorY + wallH * 0.5, cursor + tailLen * 0.5);
+      parent.add(tail);
+    }
+  }
+
+  _registerRoomDoor(id, pivot, localX, localZ, openAngle) {
+    this.interactiveDoors.push({
+      id,
+      pivot,
+      localX,
+      localZ,
+      openAngle,
+      opened: false,
+      opening: false,
+      animElapsed: 0,
+      animProgress: 0,
+    });
+  }
+
+  _buildSideRooms(hall, floorY, ceilingY, wallMat, woodMat, glassMat, brassMat) {
+    const roomCeilY = floorY + 4.2;
+    const roomWallH = roomCeilY - floorY;
+    const roomFloorMat = new THREE.MeshStandardMaterial({ color: 0x261a12, roughness: 0.86 });
+
+    const makeRoomBox = (xMin, xMax, zMin, zMax, openSide) => {
+      const w = xMax - xMin;
+      const d = zMax - zMin;
+      const cx = (xMin + xMax) * 0.5;
+      const cz = (zMin + zMax) * 0.5;
+
+      const rFloor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), roomFloorMat);
+      rFloor.rotation.x = -Math.PI / 2;
+      rFloor.position.set(cx, floorY, cz);
+      hall.add(rFloor);
+
+      const rCeil = new THREE.Mesh(new THREE.PlaneGeometry(w, d), woodMat);
+      rCeil.rotation.x = Math.PI / 2;
+      rCeil.position.set(cx, roomCeilY, cz);
+      hall.add(rCeil);
+
+      if (openSide !== 'zMin') {
+        const w1 = new THREE.Mesh(new THREE.PlaneGeometry(w, roomWallH), wallMat);
+        w1.position.set(cx, floorY + roomWallH / 2, zMin);
+        hall.add(w1);
+      }
+      if (openSide !== 'zMax') {
+        const w2 = new THREE.Mesh(new THREE.PlaneGeometry(w, roomWallH), wallMat);
+        w2.rotation.y = Math.PI;
+        w2.position.set(cx, floorY + roomWallH / 2, zMax);
+        hall.add(w2);
+      }
+      if (openSide !== 'xMin') {
+        const w3 = new THREE.Mesh(new THREE.PlaneGeometry(d, roomWallH), wallMat);
+        w3.rotation.y = Math.PI / 2;
+        w3.position.set(xMin, floorY + roomWallH / 2, cz);
+        hall.add(w3);
+      }
+      if (openSide !== 'xMax') {
+        const w4 = new THREE.Mesh(new THREE.PlaneGeometry(d, roomWallH), wallMat);
+        w4.rotation.y = -Math.PI / 2;
+        w4.position.set(xMax, floorY + roomWallH / 2, cz);
+        hall.add(w4);
+      }
+    };
+
+    // --- ROOM 1 (Next to Kitchen: x -7.6 to -3.4, z 5.5 to 11.2) ---
+    // Child's abandoned room: small bed, toys across the floor, corner bookshelf, and window
+    makeRoomBox(-7.6, -3.4, 5.5, 11.2, 'zMin');
+
+    // Colonial Four-Poster Canopy Bed (wider & longer: 1.72m x 2.55m) against right-back corner
+    const bedGroup = new THREE.Group();
+    bedGroup.position.set(-4.45, floorY, 9.75);
+    const ironBedMat = new THREE.MeshStandardMaterial({ color: 0x1e2024, metalness: 0.65, roughness: 0.45 });
+    const canopyFabricMat = new THREE.MeshStandardMaterial({
+      color: 0xb8ad9e,
+      roughness: 0.92,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.88,
+    });
+
+    // Bed frame & turned corner posts with brass finials
+    const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.36, 2.55), woodMat);
+    bedFrame.position.y = 0.24;
+    bedGroup.add(bedFrame);
+
+    for (const [px, pz, ph] of [
+      [-0.82, 1.24, 1.95],
+      [0.82, 1.24, 1.95],
+      [-0.82, -1.24, 1.35],
+      [0.82, -1.24, 1.35],
+    ]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, ph, 10), ironBedMat);
+      post.position.set(px, ph * 0.5, pz);
+      bedGroup.add(post);
+
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), brassMat);
+      finial.position.set(px, ph + 0.04, pz);
+      bedGroup.add(finial);
+    }
+
+    // Ornate colonial wrought-iron & carved wood arched headboard + footboard rails
+    const headWoodPanel = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.52, 0.07), woodMat);
+    headWoodPanel.position.set(0, 0.72, 1.24);
+    bedGroup.add(headWoodPanel);
+
+    const headRail = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.06, 0.05), ironBedMat);
+    headRail.position.set(0, 1.48, 1.24);
+    bedGroup.add(headRail);
+
+    const headArch = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.032, 8, 24, Math.PI), ironBedMat);
+    headArch.position.set(0, 1.48, 1.24);
+    headArch.scale.set(1, 0.42, 1);
+    bedGroup.add(headArch);
+
+    for (let rx = -0.6; rx <= 0.6; rx += 0.2) {
+      const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.78, 6), ironBedMat);
+      spindle.position.set(rx, 1.14, 1.24);
+      bedGroup.add(spindle);
+    }
+
+    const footRail = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.05, 0.05), ironBedMat);
+    footRail.position.set(0, 0.96, -1.24);
+    bedGroup.add(footRail);
+
+    // Vintage floral/damask quilt texture
+    const qCanvas = document.createElement('canvas');
+    qCanvas.width = 256;
+    qCanvas.height = 256;
+    const qctx = qCanvas.getContext('2d');
+    qctx.fillStyle = '#8b7e6b';
+    qctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 180; i++) {
+      qctx.fillStyle = i % 3 === 0 ? 'rgba(110, 48, 48, 0.45)' : i % 3 === 1 ? 'rgba(58, 78, 56, 0.4)' : 'rgba(155, 130, 88, 0.4)';
+      qctx.beginPath();
+      qctx.arc(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 6, 0, Math.PI * 2);
+      qctx.fill();
+    }
+    const quiltTex = new THREE.CanvasTexture(qCanvas);
+
+    const mattress = new THREE.Mesh(
+      new THREE.BoxGeometry(1.62, 0.24, 2.38),
+      new THREE.MeshStandardMaterial({ color: 0x9c9284, roughness: 0.92 })
+    );
+    mattress.position.set(0, 0.52, 0);
+    bedGroup.add(mattress);
+
+    const quilt = new THREE.Mesh(
+      new THREE.BoxGeometry(1.68, 0.11, 1.75),
+      new THREE.MeshStandardMaterial({ map: quiltTex, roughness: 0.95 })
+    );
+    quilt.position.set(0, 0.62, -0.32);
+    bedGroup.add(quilt);
+
+    for (const px of [-0.38, 0.38]) {
+      const pillow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.14, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0xaba190, roughness: 0.9 })
+      );
+      pillow.position.set(px, 0.69, 0.92);
+      pillow.rotation.y = px < 0 ? 0.08 : -0.06;
+      bedGroup.add(pillow);
+    }
+
+    // Draped dusty canopy cone & pulled-back side curtains (clear of the headboard & finials)
+    const canopyCone = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.58, 16, 1, true), canopyFabricMat);
+    canopyCone.position.set(0, 2.72, 1.05);
+    bedGroup.add(canopyCone);
+    for (const side of [-1, 1]) {
+      const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.2, 2.1, 10, 1, true), canopyFabricMat);
+      drape.position.set(side * 0.92, 1.45, 1.18);
+      bedGroup.add(drape);
+    }
+    hall.add(bedGroup);
+
+    // Wider, Elegant Colonial Bookcase in the left corner (-6.65, 10.62)
+    const shelfGroup = new THREE.Group();
+    shelfGroup.position.set(-6.6, floorY, 10.62);
+    const bookcaseMat = new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.78 });
+    const trimCaseMat = new THREE.MeshStandardMaterial({ color: 0x241710, roughness: 0.82 });
+
+    // Plinth base, back panel, side pilasters & stepped crown cornice
+    const sPlinth = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.14, 0.5), trimCaseMat);
+    sPlinth.position.y = 0.07;
+    shelfGroup.add(sPlinth);
+
+    const sBack = new THREE.Mesh(new THREE.BoxGeometry(1.66, 2.25, 0.06), trimCaseMat);
+    sBack.position.set(0, 1.24, 0.21);
+    shelfGroup.add(sBack);
+
+    for (const sx of [-0.8, 0.8]) {
+      const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.25, 0.46), bookcaseMat);
+      sidePanel.position.set(sx, 1.24, 0);
+      shelfGroup.add(sidePanel);
+    }
+
+    const sCrown = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.12, 0.54), trimCaseMat);
+    sCrown.position.y = 2.4;
+    shelfGroup.add(sCrown);
+
+    // 4 horizontal shelves + packed leaning & upright books
+    const bookColors = [0x5c1d1d, 0x1d3b2a, 0x2c2440, 0x705424, 0x3f291c, 0x263f4a];
+    for (const sy of [0.18, 0.72, 1.26, 1.8]) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.045, 0.44), bookcaseMat);
+      plank.position.set(0, sy, 0);
+      shelfGroup.add(plank);
+
+      for (let bx = -0.68; bx <= 0.68; bx += 0.095) {
+        if (Math.random() > 0.14) {
+          const bh = 0.26 + Math.random() * 0.14;
+          const book = new THREE.Mesh(
+            new THREE.BoxGeometry(0.068, bh, 0.28),
+            new THREE.MeshStandardMaterial({
+              color: bookColors[Math.floor(Math.random() * bookColors.length)],
+              roughness: 0.88,
+            })
+          );
+          book.position.set(bx, sy + 0.02 + bh * 0.5, -0.04);
+          if (Math.random() > 0.82) book.rotation.z = (Math.random() - 0.5) * 0.28;
+          shelfGroup.add(book);
+        }
+      }
+    }
+
+    // Vintage trinket lamp/jar on top of the elegant bookcase
+    const topVase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.11, 0.42, 12),
+      new THREE.MeshStandardMaterial({ color: 0x3b2248, roughness: 0.35 })
+    );
+    topVase.position.set(0.38, 2.66, -0.04);
+    shelfGroup.add(topVase);
+    hall.add(shelfGroup);
+
+    // Colonial Window covered in elegant white paneled shutters, gabled pediment & stone sill (z = 11.15)
+    const winGroup = new THREE.Group();
+    winGroup.position.set(-4.55, floorY + 2.3, 11.14);
+    winGroup.rotation.y = Math.PI;
+
+    const shutterMat = new THREE.MeshStandardMaterial({ color: 0xb5b1a7, roughness: 0.78 });
+    const shutterFrameMat = new THREE.MeshStandardMaterial({ color: 0x9c978d, roughness: 0.82 });
+    const winStoneMat = new THREE.MeshStandardMaterial({ color: 0x8f887a, roughness: 0.88 });
+    const winIronMat = new THREE.MeshStandardMaterial({ color: 0x22201e, metalness: 0.6, roughness: 0.5 });
+
+    // Twin white paneled shutter covers
+    for (const sx of [-0.42, 0.42]) {
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.05, 0.08), shutterFrameMat);
+      leaf.position.set(sx, 0, 0.02);
+      winGroup.add(leaf);
+
+      // Upper & lower recessed white panels
+      for (const py of [0.48, -0.48]) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.82, 0.095), shutterMat);
+        panel.position.set(sx, py, 0.025);
+        winGroup.add(panel);
+      }
+
+      // Small iron hinges along outer edges
+      for (const hy of [-0.75, -0.25, 0.25, 0.75]) {
+        const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.11), winIronMat);
+        hinge.position.set(sx < 0 ? -0.79 : 0.79, hy, 0.03);
+        winGroup.add(hinge);
+      }
+    }
+
+    // Bottom stone sill & corbel brackets
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.14, 0.22), winStoneMat);
+    sill.position.set(0, -1.09, 0.08);
+    winGroup.add(sill);
+
+    for (const cx of [-0.62, 0.62]) {
+      const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.18), winStoneMat);
+      corbel.position.set(cx, -1.28, 0.06);
+      winGroup.add(corbel);
+    }
+
+    // Top gabled pediment & stepped corbel capitals
+    for (const side of [-1, 1]) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.2), winStoneMat);
+      cap.position.set(side * 0.76, 1.12, 0.08);
+      winGroup.add(cap);
+
+      const gableArm = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.16, 0.22), winStoneMat);
+      gableArm.position.set(side * 0.44, 1.38, 0.08);
+      gableArm.rotation.z = side * -0.42;
+      winGroup.add(gableArm);
+    }
+
+    hall.add(winGroup);
+
+    // Toys laid across the floor of Room 1
+    const toyColors = [0x8f2d2d, 0x2b5770, 0x8f722d, 0x2f5e36];
+    const blockPositions = [
+      [-5.6, 7.2],
+      [-5.35, 7.35],
+      [-5.5, 7.55],
+      [-4.6, 8.6],
+      [-6.1, 8.1],
+    ];
+    blockPositions.forEach(([tx, tz], idx) => {
+      const blk = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.18, 0.18),
+        new THREE.MeshStandardMaterial({ color: toyColors[idx % toyColors.length], roughness: 0.85 })
+      );
+      blk.position.set(tx, floorY + 0.09, tz);
+      blk.rotation.y = idx * 0.7;
+      hall.add(blk);
+    });
+
+    // Small wooden toy cart on the floor
+    const toyCart = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.18, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x6b2c22, roughness: 0.85 })
+    );
+    toyCart.position.set(-4.8, floorY + 0.11, 7.6);
+    toyCart.rotation.y = 0.45;
+    hall.add(toyCart);
+
+    // Creepy vintage doll sitting on the floor near the bed
+    const dollGroup = new THREE.Group();
+    dollGroup.position.set(-5.7, floorY, 8.8);
+    dollGroup.rotation.y = -0.5;
+    const dollDress = new THREE.Mesh(
+      new THREE.ConeGeometry(0.16, 0.34, 10),
+      new THREE.MeshStandardMaterial({ color: 0x523c42, roughness: 0.9 })
+    );
+    dollDress.position.y = 0.17;
+    dollGroup.add(dollDress);
+    const dollHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xb09f8c, roughness: 0.8 })
+    );
+    dollHead.position.y = 0.4;
+    dollGroup.add(dollHead);
+    hall.add(dollGroup);
+
+    const r1Light = new THREE.PointLight(0x8899bb, 0.65, 9, 1.8);
+    r1Light.position.set(-5.3, floorY + 3.2, 8.5);
+    hall.add(r1Light);
+
+    // --- ROOM 2 (x: -11.6 to -7.8, z: 5.5 to 11.2) ---
+    makeRoomBox(-11.6, -7.8, 5.5, 11.2, 'zMin');
+    const r2Desk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.8), woodMat);
+    r2Desk.position.set(-9.7, floorY + 0.4, 9.8);
+    hall.add(r2Desk);
+
+    // --- ROOM 3 (Enlarged Haunted Colonial Study with Antique Dolls: x -17.2 to -9.8, z -12.6 to -5.5) ---
+    makeRoomBox(-17.2, -9.8, -12.6, -5.5, 'zMax');
+
+    // Rich weathered walnut wood-grain texture + bump for study furniture
+    const swCanvas = document.createElement('canvas');
+    swCanvas.width = 256;
+    swCanvas.height = 256;
+    const swctx = swCanvas.getContext('2d');
+    swctx.fillStyle = '#2d1a11';
+    swctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 2) {
+      const v = 24 + Math.floor(Math.random() * 24);
+      swctx.fillStyle = `rgb(${v + 18},${v + 4},${Math.max(6, v - 8)})`;
+      swctx.fillRect(x, 0, 2, 256);
+    }
+    for (let s = 0; s < 1400; s++) {
+      swctx.fillStyle = 'rgba(10, 6, 4, 0.25)';
+      swctx.fillRect(Math.random() * 256, Math.random() * 256, 4, 2);
+    }
+    const studyWoodTex = new THREE.CanvasTexture(swCanvas);
+
+    const studyWoodMat = new THREE.MeshStandardMaterial({
+      map: studyWoodTex,
+      bumpMap: studyWoodTex,
+      bumpScale: 0.04,
+      roughness: 0.72,
+    });
+    const darkStudyWoodMat = new THREE.MeshStandardMaterial({
+      map: studyWoodTex,
+      color: 0x8a7568,
+      bumpMap: studyWoodTex,
+      bumpScale: 0.05,
+      roughness: 0.78,
+    });
+
+    // Ornate faded Persian study rug
+    const srCanvas = document.createElement('canvas');
+    srCanvas.width = 256;
+    srCanvas.height = 256;
+    const srctx = srCanvas.getContext('2d');
+    srctx.fillStyle = '#3a1816';
+    srctx.fillRect(0, 0, 256, 256);
+    srctx.strokeStyle = '#755a34';
+    srctx.lineWidth = 10;
+    srctx.strokeRect(14, 14, 228, 228);
+    srctx.strokeStyle = '#1c1210';
+    srctx.lineWidth = 4;
+    srctx.strokeRect(28, 28, 200, 200);
+    for (let i = 0; i < 2000; i++) {
+      srctx.fillStyle = 'rgba(12, 8, 8, 0.28)';
+      srctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    }
+    const studyRugMat = new THREE.MeshStandardMaterial({
+      map: new THREE.CanvasTexture(srCanvas),
+      roughness: 0.95,
+    });
+
+    const studyRug = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.8), studyRugMat);
+    studyRug.rotation.x = -Math.PI / 2;
+    studyRug.position.set(-13.5, floorY + 0.012, -9.2);
+    hall.add(studyRug);
+
+    const texLoader = new THREE.TextureLoader();
+    const famTex = texLoader.load('/assets/family_portrait.jpg');
+    const pupTex = texLoader.load('/assets/puppet_portrait.jpg');
+    const studyArtTex = texLoader.load('/assets/study_art.png');
+
+    const makeFramedArt = (w, h, tex) => {
+      const fg = new THREE.Group();
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.14, h + 0.14, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x3b2816, roughness: 0.65 })
+      );
+      fg.add(frame);
+      const art = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78 })
+      );
+      art.position.z = 0.035;
+      fg.add(art);
+      return fg;
+    };
+
+    // 1. Left-Side Study Desk (x = -10.65, z = -9.5) with sculpted oil lamp, candle, books, quill & high-back chair
+    const deskGroup = new THREE.Group();
+    deskGroup.position.set(-10.65, floorY, -9.5);
+
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 2.4), studyWoodMat);
+    deskTop.position.y = 0.82;
+    deskGroup.add(deskTop);
+    for (const dz of [-0.9, 0.9]) {
+      const ped = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.8, 0.5), darkStudyWoodMat);
+      ped.position.set(0, 0.4, dz);
+      deskGroup.add(ped);
+      // Drawer handles facing room
+      for (const dy of [0.24, 0.56]) {
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), brassMat);
+        knob.position.set(-0.54, dy, dz);
+        deskGroup.add(knob);
+      }
+    }
+
+    // Sculpted Hurricane Glass Oil Lamp on desk
+    const lampPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.1, 0.0),
+      new THREE.Vector2(0.07, 0.06),
+      new THREE.Vector2(0.11, 0.14),
+      new THREE.Vector2(0.06, 0.19),
+    ];
+    const lampBase = new THREE.Mesh(new THREE.LatheGeometry(lampPts, 16), brassMat);
+    lampBase.position.set(0.08, 0.86, -0.45);
+    deskGroup.add(lampBase);
+
+    const globePts = [
+      new THREE.Vector2(0.055, 0.19),
+      new THREE.Vector2(0.095, 0.27),
+      new THREE.Vector2(0.065, 0.37),
+      new THREE.Vector2(0.048, 0.44),
+    ];
+    const lampGlobe = new THREE.Mesh(
+      new THREE.LatheGeometry(globePts, 16),
+      new THREE.MeshStandardMaterial({
+        color: 0xffe4b5,
+        emissive: 0xff9a2e,
+        emissiveIntensity: 0.85,
+        transparent: true,
+        opacity: 0.58,
+        roughness: 0.15,
+      })
+    );
+    lampGlobe.position.set(0.08, 0.86, -0.45);
+    deskGroup.add(lampGlobe);
+
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.02, 0.065, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd275 })
+    );
+    flame.position.set(0.08, 1.12, -0.45);
+    deskGroup.add(flame);
+
+    const deskLampLight = new THREE.PointLight(0xff9b36, 2.3, 8.5, 1.7);
+    deskLampLight.position.set(-0.05, 1.25, -0.45);
+    deskGroup.add(deskLampLight);
+
+    // Stacked antique leather books, open ledger, feather quill & framed photos
+    for (let b = 0; b < 4; b++) {
+      const sBook = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.055, 0.24),
+        new THREE.MeshStandardMaterial({ color: b % 2 === 0 ? 0x4a1d19 : 0x263322, roughness: 0.88 })
+      );
+      sBook.position.set(0.22, 0.89 + b * 0.058, -0.85);
+      sBook.rotation.y = (b - 1.5) * 0.09;
+      deskGroup.add(sBook);
+    }
+    const ledger = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.025, 0.5),
+      new THREE.MeshStandardMaterial({ color: 0xb8aa8e, roughness: 0.92 })
+    );
+    ledger.position.set(-0.1, 0.87, 0.05);
+    ledger.rotation.y = 0.14;
+    deskGroup.add(ledger);
+
+    const quill = new THREE.Mesh(
+      new THREE.ConeGeometry(0.015, 0.24, 6),
+      new THREE.MeshStandardMaterial({ color: 0xd8d2c5, roughness: 0.7 })
+    );
+    quill.position.set(-0.02, 1.0, 0.44);
+    quill.rotation.z = -0.35;
+    deskGroup.add(quill);
+
+    for (const [fx, fz, t] of [[0.34, -0.2, famTex], [0.28, 0.5, pupTex]]) {
+      const miniPic = makeFramedArt(0.24, 0.3, t);
+      miniPic.position.set(fx, 1.04, fz);
+      miniPic.rotation.y = -Math.PI / 2 - 0.3;
+      deskGroup.add(miniPic);
+    }
+
+    // Carved high-back wooden study chair tucked beside the desk
+    const chair = new THREE.Group();
+    chair.position.set(-0.8, 0, 0.1);
+    const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.07, 0.56), studyWoodMat);
+    cSeat.position.y = 0.48;
+    chair.add(cSeat);
+    const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.74, 0.52), studyWoodMat);
+    cBack.position.set(-0.24, 0.86, 0);
+    chair.add(cBack);
+    for (const [lx, lz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) {
+      const cLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.48, 6), darkStudyWoodMat);
+      cLeg.position.set(lx, 0.24, lz);
+      chair.add(cLeg);
+    }
+    deskGroup.add(chair);
+    hall.add(deskGroup);
+
+    // Floating wall shelf with books & framed artwork on the left study wall (x = -9.85)
+    const wallShelf = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.07, 2.2), studyWoodMat);
+    wallShelf.position.set(-10.02, floorY + 2.85, -9.5);
+    hall.add(wallShelf);
+    for (let bz = -10.4; bz <= -8.6; bz += 0.11) {
+      const wb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.3 + Math.random() * 0.1, 0.075),
+        new THREE.MeshStandardMaterial({ color: bz % 0.22 < 0.11 ? 0x4b211d : 0x263327, roughness: 0.9 })
+      );
+      wb.position.set(-10.02, floorY + 3.05, bz);
+      hall.add(wb);
+    }
+    for (const [fz, t] of [[-10.1, famTex], [-8.85, pupTex]]) {
+      const wPic = makeFramedArt(0.62, 0.52, t);
+      wPic.rotation.y = -Math.PI / 2;
+      wPic.position.set(-9.84, floorY + 2.05, fz);
+      hall.add(wPic);
+    }
+
+    // 2. Tall Multi-Pane Moonlit Window with Patterned Curtains on the Back Wall (x = -11.5, z = -12.54)
+    const stWinGroup = new THREE.Group();
+    stWinGroup.position.set(-11.5, floorY + 2.15, -12.54);
+    const stWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.38, 0.12), darkStudyWoodMat);
+    stWinGroup.add(stWinFrame);
+    const stWinGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.24, 2.14),
+      new THREE.MeshStandardMaterial({
+        color: 0x2a456e,
+        emissive: 0x1b3254,
+        emissiveIntensity: 0.95,
+        roughness: 0.2,
+      })
+    );
+    stWinGlass.position.z = 0.065;
+    stWinGroup.add(stWinGlass);
+    for (const mx of [-0.22, 0.22]) {
+      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.14, 0.04), darkStudyWoodMat);
+      vBar.position.set(mx, 0, 0.075);
+      stWinGroup.add(vBar);
+    }
+    for (const my of [-0.6, -0.2, 0.2, 0.6]) {
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.04, 0.04), darkStudyWoodMat);
+      hBar.position.set(0, my, 0.075);
+      stWinGroup.add(hBar);
+    }
+    // Patterned damask curtains + iron curtain rod
+    const rodMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.1, 8), darkStudyWoodMat);
+    rodMesh.rotation.z = Math.PI / 2;
+    rodMesh.position.set(0, 1.28, 0.16);
+    stWinGroup.add(rodMesh);
+
+    const cCanvas = document.createElement('canvas');
+    cCanvas.width = 128;
+    cCanvas.height = 128;
+    const cctx2 = cCanvas.getContext('2d');
+    cctx2.fillStyle = '#4e453b';
+    cctx2.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 90; i++) {
+      cctx2.fillStyle = i % 2 === 0 ? 'rgba(30, 24, 20, 0.45)' : 'rgba(110, 96, 80, 0.35)';
+      cctx2.beginPath();
+      cctx2.arc(Math.random() * 128, Math.random() * 128, 4, 0, Math.PI * 2);
+      cctx2.fill();
+    }
+    const curtainMat = new THREE.MeshStandardMaterial({
+      map: new THREE.CanvasTexture(cCanvas),
+      roughness: 0.94,
+    });
+    for (const cx of [-0.82, 0.82]) {
+      const curt = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 2.55, 12), curtainMat);
+      curt.position.set(cx, -0.02, 0.14);
+      stWinGroup.add(curt);
+    }
+    const moonBeam = new THREE.SpotLight(0x88b2f0, 2.8, 11, Math.PI / 4.5, 0.6, 1.4);
+    moonBeam.position.set(-11.5, floorY + 2.8, -12.0);
+    moonBeam.target.position.set(-12.2, floorY, -9.2);
+    hall.add(moonBeam);
+    hall.add(moonBeam.target);
+    hall.add(stWinGroup);
+
+    // 3. Massive Tall Dark-Wood Wardrobe/Armoire (x = -13.9, z = -12.05) with Paneled Doors & Antique Dolls
+    const wardrobe = new THREE.Group();
+    wardrobe.position.set(-13.9, floorY, -12.05);
+    const wBody = new THREE.Mesh(new THREE.BoxGeometry(2.38, 2.48, 0.92), darkStudyWoodMat);
+    wBody.position.y = 1.24;
+    wardrobe.add(wBody);
+
+    // Recessed door panels, vertical center seam, metal handles & pinned vintage poster
+    for (const dx of [-0.56, 0.56]) {
+      const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.15, 0.04), studyWoodMat);
+      doorPanel.position.set(dx, 1.24, 0.46);
+      wardrobe.add(doorPanel);
+    }
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.38, 0.05), new THREE.MeshStandardMaterial({ color: 0x0a0705 }));
+    seam.position.set(0, 1.24, 0.46);
+    wardrobe.add(seam);
+
+    for (const hx of [-0.14, 0.14]) {
+      const wHandle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.24, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x7c7e82, metalness: 0.7, roughness: 0.35 })
+      );
+      wHandle.position.set(hx, 1.22, 0.49);
+      wardrobe.add(wHandle);
+    }
+    const doorPoster = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.42, 0.56),
+      new THREE.MeshStandardMaterial({ map: pupTex, roughness: 0.9 })
+    );
+    doorPoster.position.set(0.62, 1.65, 0.485);
+    wardrobe.add(doorPoster);
+
+    // Framed Gothic Mansion painting above the wardrobe
+    const gothPic = makeFramedArt(1.15, 1.32, studyArtTex);
+    gothPic.position.set(0, 3.35, -0.45);
+    wardrobe.add(gothPic);
+
+    // Porcelain Doll Face Canvas Texture (eyes, brows, lips)
+    const dfCanvas = document.createElement('canvas');
+    dfCanvas.width = 128;
+    dfCanvas.height = 128;
+    const dfctx = dfCanvas.getContext('2d');
+    dfctx.fillStyle = '#c2ad96';
+    dfctx.fillRect(0, 0, 128, 128);
+    dfctx.fillStyle = '#14100e';
+    dfctx.beginPath();
+    dfctx.arc(46, 56, 7, 0, Math.PI * 2);
+    dfctx.arc(82, 56, 7, 0, Math.PI * 2);
+    dfctx.fill();
+    dfctx.fillStyle = '#ffffff';
+    dfctx.fillRect(44, 53, 2, 2);
+    dfctx.fillRect(80, 53, 2, 2);
+    dfctx.strokeStyle = '#3b241c';
+    dfctx.lineWidth = 3;
+    dfctx.beginPath();
+    dfctx.moveTo(36, 42);
+    dfctx.lineTo(54, 44);
+    dfctx.moveTo(74, 44);
+    dfctx.lineTo(92, 42);
+    dfctx.stroke();
+    dfctx.fillStyle = '#6b2224';
+    dfctx.fillRect(56, 78, 16, 5);
+    const dollFaceTex = new THREE.CanvasTexture(dfCanvas);
+    const dollFaceMat = new THREE.MeshStandardMaterial({ map: dollFaceTex, roughness: 0.72 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.92 });
+
+    // Detailed Sitting Antique Dolls perched on top of the wardrobe
+    const makeSittingDoll = (xOff, dressColor, scale = 1, hasCrown = false) => {
+      const d = new THREE.Group();
+      d.position.set(xOff, 2.48, 0.22);
+      d.scale.setScalar(scale);
+      const dMat = new THREE.MeshStandardMaterial({ color: dressColor, roughness: 0.85 });
+
+      const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.38, 12), dMat);
+      skirt.position.y = 0.19;
+      d.add(skirt);
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.18, 10), dMat);
+      torso.position.y = 0.42;
+      d.add(torso);
+
+      // Arms
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.022, 0.018, 0.22, 6),
+          new THREE.MeshStandardMaterial({ color: 0xc2ad96, roughness: 0.8 })
+        );
+        arm.position.set(side * 0.1, 0.38, 0.04);
+        arm.rotation.z = side * 0.35;
+        arm.rotation.x = -0.3;
+        d.add(arm);
+      }
+
+      // Head with painted face + dark hair cap
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 14), dollFaceMat);
+      head.position.y = 0.58;
+      head.rotation.y = -Math.PI / 2;
+      d.add(head);
+
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+      hairCap.position.set(0, 0.6, -0.01);
+      d.add(hairCap);
+
+      if (hasCrown) {
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.13, 6), brassMat);
+        crown.position.y = 0.72;
+        d.add(crown);
+      }
+      for (const lx of [-0.05, 0.05]) {
+        const leg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.024, 0.02, 0.26, 6),
+          new THREE.MeshStandardMaterial({ color: 0xc2ad96, roughness: 0.8 })
+        );
+        leg.position.set(lx, -0.06, 0.22);
+        leg.rotation.x = 0.45;
+        d.add(leg);
+      }
+      wardrobe.add(d);
+    };
+
+    makeSittingDoll(-0.84, 0xa8a095, 0.92, false);
+    makeSittingDoll(-0.46, 0x4b3b2c, 0.65, false);
+    makeSittingDoll(-0.08, 0x8a181a, 1.25, true);
+    makeSittingDoll(0.34, 0x2c3329, 0.85, false);
+    makeSittingDoll(0.6, 0x8a7d6c, 0.62, false);
+
+    // Detailed Large Teddy Bear with snout, eyes & red bowtie
+    const bear = new THREE.Group();
+    bear.position.set(0.9, 2.48, 0.16);
+    const furMat = new THREE.MeshStandardMaterial({ color: 0x5c3e26, roughness: 0.95 });
+    const bBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), furMat);
+    bBody.scale.set(1, 1.2, 0.9);
+    bBody.position.y = 0.24;
+    bear.add(bBody);
+    const bHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), furMat);
+    bHead.position.y = 0.56;
+    bear.add(bHead);
+    const bSnout = new THREE.Mesh(
+      new THREE.SphereGeometry(0.065, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0x8a6849, roughness: 0.9 })
+    );
+    bSnout.position.set(0, 0.52, 0.14);
+    bear.add(bSnout);
+    const bow = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.05, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x6b1818, roughness: 0.8 })
+    );
+    bow.position.set(0, 0.4, 0.16);
+    bear.add(bow);
+    for (const ex of [-0.12, 0.12]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), furMat);
+      ear.position.set(ex, 0.69, 0);
+      bear.add(ear);
+      const bEye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), hairMat);
+      bEye.position.set(ex * 0.45, 0.6, 0.14);
+      bear.add(bEye);
+    }
+    wardrobe.add(bear);
+    hall.add(wardrobe);
+
+    // 4. Right-Side Small Colonial Bed with Plaid Quilt & Framed Wall Art (x = -16.15, z = -10.8)
+    const pqCanvas = document.createElement('canvas');
+    pqCanvas.width = 128;
+    pqCanvas.height = 128;
+    const pqctx = pqCanvas.getContext('2d');
+    pqctx.fillStyle = '#4a1b1d';
+    pqctx.fillRect(0, 0, 128, 128);
+    pqctx.strokeStyle = 'rgba(22, 18, 16, 0.65)';
+    pqctx.lineWidth = 6;
+    for (let i = 0; i < 128; i += 24) {
+      pqctx.beginPath();
+      pqctx.moveTo(i, 0);
+      pqctx.lineTo(i, 128);
+      pqctx.moveTo(0, i);
+      pqctx.lineTo(128, i);
+      pqctx.stroke();
+    }
+    const plaidTex = new THREE.CanvasTexture(pqCanvas);
+    plaidTex.wrapS = THREE.RepeatWrapping;
+    plaidTex.wrapT = THREE.RepeatWrapping;
+    plaidTex.repeat.set(3, 4);
+
+    const r3Bed = new THREE.Group();
+    r3Bed.position.set(-16.15, floorY, -10.8);
+    const r3Frame = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.34, 2.25), darkStudyWoodMat);
+    r3Frame.position.y = 0.2;
+    r3Bed.add(r3Frame);
+    const r3Head = new THREE.Mesh(new THREE.BoxGeometry(1.58, 1.05, 0.1), studyWoodMat);
+    r3Head.position.set(0, 0.55, -1.12);
+    r3Bed.add(r3Head);
+    const r3Quilt = new THREE.Mesh(
+      new THREE.BoxGeometry(1.48, 0.22, 2.1),
+      new THREE.MeshStandardMaterial({ map: plaidTex, roughness: 0.94 })
+    );
+    r3Quilt.position.set(0, 0.44, 0.02);
+    r3Bed.add(r3Quilt);
+    const r3Pillow = new THREE.Mesh(
+      new THREE.BoxGeometry(0.82, 0.14, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0x827868, roughness: 0.92 })
+    );
+    r3Pillow.position.set(0, 0.58, -0.82);
+    r3Bed.add(r3Pillow);
+    hall.add(r3Bed);
+
+    // Framed paintings on the right study wall (x = -17.15)
+    for (const [fz, fh, fw, t] of [[-10.4, 0.95, 0.72, studyArtTex], [-8.8, 0.55, 0.42, famTex]]) {
+      const rPic = makeFramedArt(fw, fh, t);
+      rPic.rotation.y = Math.PI / 2;
+      rPic.position.set(-17.15, floorY + 2.1, fz);
+      hall.add(rPic);
+    }
+
+    // Hanging wrought-iron chandelier in the center of the study
+    const stChand = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.03, 8, 16), darkStudyWoodMat);
+    stChand.rotation.x = Math.PI / 2;
+    stChand.position.set(-13.5, roomCeilY - 0.85, -9.2);
+    hall.add(stChand);
+    const stAmbient = new THREE.PointLight(0x8fa4c8, 0.45, 12, 1.6);
+    stAmbient.position.set(-13.5, roomCeilY - 1.0, -9.2);
+    hall.add(stAmbient);
+
+    // --- ROOM 4 (Back wall: x: -24.0 to -19.0, z: -5.2 to +0.5) ---
+    makeRoomBox(-24.0, -19.0, -5.2, 0.5, 'xMax');
+    const r4Table = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.82, 1.1), woodMat);
+    r4Table.position.set(-21.8, floorY + 0.41, -2.5);
+    hall.add(r4Table);
   }
 
   setInteriorMode(isInside) {
@@ -1780,6 +2688,37 @@ export class NightForestWorld {
     }
   }
 
+  getNearestClosedDoor(worldX, worldZ) {
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+
+    let best = null;
+    let bestDist = 2.6;
+    for (const d of this.interactiveDoors) {
+      if (d.opened || d.opening) continue;
+      const dist = Math.hypot(lx - d.localX, lz - d.localZ);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  isRoomOpen(id) {
+    const d = this.interactiveDoors.find((item) => item.id === id);
+    return Boolean(d && d.opened && d.animProgress >= 0.45);
+  }
+
+  openRoomDoor(doorEntry) {
+    if (!doorEntry || doorEntry.opened || doorEntry.opening) return false;
+    doorEntry.opened = true;
+    doorEntry.opening = true;
+    doorEntry.animElapsed = 0;
+    doorEntry.animProgress = 0;
+    return true;
+  }
+
   openFrontDoor() {
     if (this.doorOpened || this.doorOpening) return false;
     this.doorOpened = true;
@@ -1791,17 +2730,23 @@ export class NightForestWorld {
   }
 
   updateDoorAnimation(dt) {
-    if (!this.doorOpening || !this.doorPivot) return;
-    this.doorAnimElapsed += dt;
-    const t = Math.min(1, this.doorAnimElapsed / this.doorAnimDuration);
-    this.doorAnimProgress = t;
+    if (this.doorOpening && this.doorPivot) {
+      this.doorAnimElapsed += dt;
+      const t = Math.min(1, this.doorAnimElapsed / this.doorAnimDuration);
+      this.doorAnimProgress = t;
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      this.doorPivot.rotation.y = -1.65 * eased;
+      if (t >= 1) this.doorOpening = false;
+    }
 
-    // Smooth heavy-door ease-in-out over 6 seconds
-    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-    this.doorPivot.rotation.y = -1.65 * eased;
-
-    if (t >= 1) {
-      this.doorOpening = false;
+    for (const d of this.interactiveDoors) {
+      if (!d.opening || !d.pivot) continue;
+      d.animElapsed += dt;
+      const t = Math.min(1, d.animElapsed / this.doorAnimDuration);
+      d.animProgress = t;
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      d.pivot.rotation.y = d.openAngle * eased;
+      if (t >= 1) d.opening = false;
     }
   }
 

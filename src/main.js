@@ -143,18 +143,28 @@ class HorrorGame {
     this.flashlightBtn.addEventListener('click', toggleLight);
 
     const tryOpenDoor = () => {
-      if (this.state !== STATE.ON_FOOT || this.world.doorOpened) return;
-      const cx = getRoadCenterX(GATE_Z);
-      const nearDoor =
-        Math.abs(this.playerPos.z - MANSION_Z) < 3.4 &&
-        this.playerPos.x <= cx + MANSION_OFFSET_X + 10.5;
-      if (!nearDoor) return;
+      if (this.state !== STATE.ON_FOOT) return;
 
-      if (this.world.openFrontDoor()) {
+      // 1. Check front door when outside
+      if (!this.world.doorOpened) {
+        const cx = getRoadCenterX(GATE_Z);
+        const nearFrontDoor =
+          Math.abs(this.playerPos.z - MANSION_Z) < 3.4 &&
+          this.playerPos.x <= cx + MANSION_OFFSET_X + 10.5;
+        if (nearFrontDoor && this.world.openFrontDoor()) {
+          this.audio.playDoorCreak();
+          this.openDoorBtn.classList.add('hidden');
+          this.hudPhaseLabel.textContent = 'Inside Plot No 6 Manor';
+          this.hudObjective.textContent = 'Step inside the manor foyer — Phase 1 Complete!';
+        }
+        return;
+      }
+
+      // 2. Check nearest closed room door inside the manor
+      const roomDoor = this.world.getNearestClosedDoor(this.playerPos.x, this.playerPos.z);
+      if (roomDoor && this.world.openRoomDoor(roomDoor)) {
         this.audio.playDoorCreak();
         this.openDoorBtn.classList.add('hidden');
-        this.hudPhaseLabel.textContent = 'Inside Plot No 6 Manor';
-        this.hudObjective.textContent = 'Step inside the manor foyer — Phase 1 Complete!';
       }
     };
 
@@ -390,9 +400,31 @@ class HorrorGame {
     this.audio.setInsideMansion(insideManor);
 
     let minX = mansionBaseX + 11.5;
+    let maxX = cx + 4;
     if (insideManor) {
-      const inKitchen = this.playerPos.z > MANSION_Z + 5.2;
-      minX = inKitchen ? mansionBaseX + 0.6 : mansionBaseX - 18.2;
+      const lx = this.playerPos.x - mansionBaseX;
+      const lz = this.playerPos.z - MANSION_Z;
+      if (lz > 5.2 && lx > 0) {
+        // Inside Colonial Kitchen
+        minX = mansionBaseX + 0.6;
+      } else if (lz > 5.2 && lx > -7.7 && lx < -3.2) {
+        // Inside Room 1 (Child's Bedroom)
+        minX = mansionBaseX - 7.1;
+        maxX = mansionBaseX - 3.8;
+      } else if (lz > 5.2 && lx <= -7.7) {
+        // Inside Room 2
+        minX = mansionBaseX - 11.1;
+        maxX = mansionBaseX - 8.2;
+      } else if (lz < -5.2) {
+        // Inside Room 3 (Enlarged Haunted Colonial Study)
+        minX = mansionBaseX - 16.6;
+        maxX = mansionBaseX - 10.3;
+      } else if (lz >= -3.6 && lz <= -1.4 && this.world.isRoomOpen('room4')) {
+        // Hallway & Room 4 doorway
+        minX = mansionBaseX - 23.2;
+      } else {
+        minX = mansionBaseX - 18.2;
+      }
     } else if (onStairsCorridor) {
       minX =
         this.world.doorOpened && this.world.doorAnimProgress >= 0.45
@@ -400,12 +432,23 @@ class HorrorGame {
           : mansionBaseX + 7.4;
     }
 
-    this.playerPos.x = Math.max(minX, Math.min(cx + 4, this.playerPos.x));
+    this.playerPos.x = Math.max(minX, Math.min(maxX, this.playerPos.x));
     if (insideManor) {
-      const nearKitchenArch =
-        this.playerPos.x > mansionBaseX + 0.5 && this.playerPos.x < mansionBaseX + 6.9;
-      const maxZ = nearKitchenArch ? MANSION_Z + 12.6 : MANSION_Z + 5.0;
-      this.playerPos.z = Math.max(MANSION_Z - 5.0, Math.min(maxZ, this.playerPos.z));
+      const lx = this.playerPos.x - mansionBaseX;
+      const nearKitchenArch = lx > 0.5 && lx < 6.9;
+      const nearRoom1Door = this.world.isRoomOpen('room1') && lx > -6.3 && lx < -4.7;
+      const nearRoom2Door = this.world.isRoomOpen('room2') && lx > -10.3 && lx < -8.7;
+      const nearRoom3Door = this.world.isRoomOpen('room3') && lx > -14.3 && lx < -12.7;
+      const inSideRoomPosZ = this.playerPos.z > MANSION_Z + 5.2;
+      const inSideRoomNegZ = this.playerPos.z < MANSION_Z - 5.2;
+
+      const maxZ = nearKitchenArch
+        ? MANSION_Z + 12.6
+        : nearRoom1Door || nearRoom2Door || inSideRoomPosZ
+          ? MANSION_Z + 10.5
+          : MANSION_Z + 5.0;
+      const minZ = nearRoom3Door || inSideRoomNegZ ? MANSION_Z - 11.8 : MANSION_Z - 5.0;
+      this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
     } else {
       this.playerPos.z = Math.max(MANSION_Z - 24, Math.min(MANSION_Z + 24, this.playerPos.z));
     }
@@ -429,10 +472,17 @@ class HorrorGame {
       }
 
       const clockPos = this.world.getClockWorldPosition();
-      if (clockPos && Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z) < 3.2) {
-        this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
+      const nearestRoomDoor = this.world.getNearestClosedDoor(this.playerPos.x, this.playerPos.z);
+      if (nearestRoomDoor) {
+        this.openDoorBtn.classList.remove('hidden');
+        this.hudObjective.textContent = 'Press Ctrl+B (or click Open Door) to open this room';
       } else {
-        this.hudObjective.textContent = 'Explore the ground floor, kitchen, and 2nd-floor staircase';
+        this.openDoorBtn.classList.add('hidden');
+        if (clockPos && Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z) < 3.2) {
+          this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
+        } else {
+          this.hudObjective.textContent = 'Explore the ground floor, kitchen, rooms, and 2nd-floor staircase';
+        }
       }
     } else if (onStairsCorridor && this.playerPos.x < stairStart) {
       this.interiorFloorY = 0.92;
