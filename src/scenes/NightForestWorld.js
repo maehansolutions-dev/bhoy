@@ -569,8 +569,7 @@ export class NightForestWorld {
 
     this.scene.add(this.buildingGroup);
     const doorBox = this._setupDoorPivot();
-    const frontX = doorBox ? doorBox.min.x - 0.15 : 5.0;
-    this._buildManorInterior(frontX);
+    this._buildManorInterior(doorBox);
     if (doorBox) {
       this._punchDoorwayOpening(doorBox);
     }
@@ -608,11 +607,12 @@ export class NightForestWorld {
   }
 
   _punchDoorwayOpening(doorBox) {
-    // Discard exterior brick fragments behind the doorway so Sneha can see straight inside from outside
+    // Discard front-wall brick fragments inside the doorway, plus any inner/back brick walls behind the doorway
     const bx = this.buildingGroup.position.x;
     const bz = this.buildingGroup.position.z;
-    const holeMin = new THREE.Vector3(bx + doorBox.min.x - 1.8, doorBox.min.y, bz + doorBox.min.z + 0.06);
-    const holeMax = new THREE.Vector3(bx + doorBox.max.x + 1.8, doorBox.max.y - 0.14, bz + doorBox.max.z - 0.06);
+    const holeMin = new THREE.Vector3(bx + doorBox.min.x - 1.2, doorBox.min.y, bz + doorBox.min.z + 0.06);
+    const holeMax = new THREE.Vector3(bx + doorBox.max.x + 1.8, doorBox.max.y - 0.12, bz + doorBox.max.z - 0.06);
+    const frontCutX = bx + doorBox.min.x - 0.4;
 
     const patched = new Set();
     this.mansionExterior.traverse((child) => {
@@ -626,6 +626,8 @@ export class NightForestWorld {
         mat.onBeforeCompile = (shader) => {
           shader.uniforms.uHoleMin = { value: holeMin };
           shader.uniforms.uHoleMax = { value: holeMax };
+          shader.uniforms.uFrontCutX = { value: frontCutX };
+          shader.uniforms.uCenterZ = { value: bz };
           shader.vertexShader =
             'varying vec3 vDoorWorldPos;\n' +
             shader.vertexShader.replace(
@@ -633,13 +635,17 @@ export class NightForestWorld {
               '#include <worldpos_vertex>\nvDoorWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
             );
           shader.fragmentShader =
-            'uniform vec3 uHoleMin;\nuniform vec3 uHoleMax;\nvarying vec3 vDoorWorldPos;\n' +
+            'uniform vec3 uHoleMin;\nuniform vec3 uHoleMax;\nuniform float uFrontCutX;\nuniform float uCenterZ;\nvarying vec3 vDoorWorldPos;\n' +
             shader.fragmentShader.replace(
               'void main() {',
               `void main() {
-                if (vDoorWorldPos.x > uHoleMin.x && vDoorWorldPos.x < uHoleMax.x &&
-                    vDoorWorldPos.y > uHoleMin.y && vDoorWorldPos.y < uHoleMax.y &&
-                    vDoorWorldPos.z > uHoleMin.z && vDoorWorldPos.z < uHoleMax.z) {
+                bool inDoorSlot = vDoorWorldPos.x > uHoleMin.x && vDoorWorldPos.x < uHoleMax.x &&
+                                  vDoorWorldPos.y > uHoleMin.y && vDoorWorldPos.y < uHoleMax.y &&
+                                  vDoorWorldPos.z > uHoleMin.z && vDoorWorldPos.z < uHoleMax.z;
+                bool inBackWall = vDoorWorldPos.x < uFrontCutX &&
+                                  abs(vDoorWorldPos.z - uCenterZ) < 6.5 &&
+                                  vDoorWorldPos.y < 8.2;
+                if (inDoorSlot || inBackWall) {
                   discard;
                 }`
             );
@@ -1133,7 +1139,12 @@ export class NightForestWorld {
     return clock;
   }
 
-  _buildManorInterior(frontX = 5.0) {
+  _buildManorInterior(doorBox = null) {
+    const frontX = doorBox ? doorBox.min.x - 0.15 : 5.0;
+    const doorMinZ = doorBox ? doorBox.min.z : -1.1;
+    const doorMaxZ = doorBox ? doorBox.max.z : 1.1;
+    const doorCenterZ = (doorMinZ + doorMaxZ) * 0.5;
+    const doorWidthZ = Math.max(1.2, doorMaxZ - doorMinZ);
     const { floorTex, wallTex } = this._createInteriorTextures();
     const hall = new THREE.Group();
     hall.visible = false; // Hidden until Ctrl+B opens the door
@@ -1219,16 +1230,42 @@ export class NightForestWorld {
     backWall.position.set(backX, floorY + wallH / 2, 0);
     hall.add(backWall);
 
-    // Front interior wall strictly behind exterior doorway (faces -X inward only!)
-    const frontLeft = new THREE.Mesh(new THREE.PlaneGeometry(4.3, wallH), frontWallMat);
+    // Front interior wall strictly behind exterior doorway, aligned exactly to doorBox
+    const leftSpan = Math.max(0.5, 5.5 - doorMaxZ);
+    const frontLeft = new THREE.Mesh(new THREE.PlaneGeometry(leftSpan, wallH), frontWallMat);
     frontLeft.rotation.y = -Math.PI / 2;
-    frontLeft.position.set(frontX, floorY + wallH / 2, 3.35);
+    frontLeft.position.set(frontX, floorY + wallH / 2, doorMaxZ + leftSpan * 0.5);
     hall.add(frontLeft);
 
-    const frontRight = new THREE.Mesh(new THREE.PlaneGeometry(4.3, wallH), frontWallMat);
+    const rightSpan = Math.max(0.5, doorMinZ - -5.5);
+    const frontRight = new THREE.Mesh(new THREE.PlaneGeometry(rightSpan, wallH), frontWallMat);
     frontRight.rotation.y = -Math.PI / 2;
-    frontRight.position.set(frontX, floorY + wallH / 2, -3.35);
+    frontRight.position.set(frontX, floorY + wallH / 2, -5.5 + rightSpan * 0.5);
     hall.add(frontRight);
+
+    // Header wall above the exact doorway opening
+    const doorTopY = doorBox ? doorBox.max.y - 0.08 : floorY + 3.15;
+    const doorHeight = doorTopY - floorY;
+    const headerH = ceilingY - doorTopY;
+    const frontHeader = new THREE.Mesh(new THREE.PlaneGeometry(doorWidthZ, headerH), frontWallMat);
+    frontHeader.rotation.y = -Math.PI / 2;
+    frontHeader.position.set(frontX, doorTopY + headerH / 2, doorCenterZ);
+    hall.add(frontHeader);
+
+    // Interior stone/wood doorway frame aligned to doorMinZ / doorMaxZ so the swung-open door attaches to the left jamb
+    const entryFrameMat = new THREE.MeshStandardMaterial({ color: 0x4f4d40, roughness: 0.92 });
+    const entryCorniceMat = new THREE.MeshStandardMaterial({ color: 0x241e18, roughness: 0.9 });
+    for (const ez of [doorMinZ - 0.06, doorMaxZ + 0.06]) {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.18, doorHeight + 0.06, 0.2), entryFrameMat);
+      jamb.position.set(frontX - 0.05, floorY + doorHeight * 0.5, ez);
+      hall.add(jamb);
+    }
+    const entryLintel = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, doorWidthZ + 0.32), entryFrameMat);
+    entryLintel.position.set(frontX - 0.05, doorTopY + 0.12, doorCenterZ);
+    hall.add(entryLintel);
+    const entryCornice = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, doorWidthZ + 0.54), entryCorniceMat);
+    entryCornice.position.set(frontX - 0.08, doorTopY + 0.3, doorCenterZ);
+    hall.add(entryCornice);
 
     // Right wall (z = -5.5)
     const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(hallLen, wallH), wallMat);
