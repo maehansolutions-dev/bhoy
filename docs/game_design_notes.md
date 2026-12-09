@@ -1,7 +1,7 @@
-# Plot No 6: Mirzapur — Game Design & Story Notes
+# ভয় — Game Design & Story Notes
 
 ## 1. Overview
-- **Title:** Plot No 6: Mirzapur
+- **Title:** ভয়
 - **Genre:** Single-Player Thriller / Psychological Horror
 - **Perspective:** First-Person ("Real Person's Eye View") with a **Realistic 2D Character** representation for Detective Sneha (HUD portrait, phone-call & cutscene overlays).
 - **Setting:** Nighttime rural/semi-urban West Bengal — a long, dense forest road leading to an abandoned mansion at **Plot No 6, Mirzapur, Murshidabad, West Bengal**.
