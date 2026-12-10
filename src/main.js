@@ -440,8 +440,8 @@ class HorrorGame {
         minX = mansionBaseX - 7.1;
         maxX = mansionBaseX - 3.8;
       } else if (lz > 5.2 && lx <= -7.7) {
-        // Inside Room 2
-        minX = mansionBaseX - 11.1;
+        // Inside Room 2 (Wide Master Bedroom)
+        minX = mansionBaseX - 14.8;
         maxX = mansionBaseX - 8.2;
       } else if (lz < -5.2) {
         // Inside Room 3 (Enlarged Haunted Colonial Study)
@@ -473,7 +473,7 @@ class HorrorGame {
       const maxZ = nearKitchenArch
         ? MANSION_Z + 12.6
         : nearRoom1Door || nearRoom2Door || inSideRoomPosZ
-          ? MANSION_Z + 10.5
+          ? MANSION_Z + (lx <= -7.7 ? 11.1 : 10.5)
           : MANSION_Z + 5.0;
       const minZ = nearRoom3Door || inSideRoomNegZ ? MANSION_Z - 11.8 : MANSION_Z - 5.0;
       this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));

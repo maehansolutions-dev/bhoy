@@ -2100,11 +2100,155 @@ export class NightForestWorld {
     r1Light.position.set(-5.3, floorY + 3.2, 8.5);
     hall.add(r1Light);
 
-    // --- ROOM 2 (x: -11.6 to -7.8, z: 5.5 to 11.2) ---
-    makeRoomBox(-11.6, -7.8, 5.5, 11.2, 'zMin');
-    const r2Desk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 0.8), woodMat);
-    r2Desk.position.set(-9.7, floorY + 0.4, 9.8);
-    hall.add(r2Desk);
+    // --- ROOM 2 (Wide Master Bedroom: x -15.4 to -7.8, z 5.5 to 11.8) ---
+    // King-sized bed with red bedcover & white sheets; door2 (-9.5, 5.5) sits to the right of the sleeper's legs
+    makeRoomBox(-15.4, -7.8, 5.5, 11.8, 'zMin');
+
+    const kingGroup = new THREE.Group();
+    // Placed against the far-left wall (head at x = -15.3, feet pointing +X toward -12.6, door at -9.5, 5.5)
+    kingGroup.position.set(-14.0, floorY, 9.2);
+    kingGroup.rotation.y = Math.PI / 2; // Local +Z faces +X (feet point toward the door side)
+
+    const kWoodMat = new THREE.MeshStandardMaterial({ color: 0x2c1810, roughness: 0.78 });
+    const kDarkWoodMat = new THREE.MeshStandardMaterial({ color: 0x1a0e09, roughness: 0.85 });
+    const whiteSheetMat = new THREE.MeshStandardMaterial({ color: 0xddd7cb, roughness: 0.88 });
+    const redCoverMat = new THREE.MeshStandardMaterial({ color: 0x6b1418, roughness: 0.92 });
+
+    // King bed wooden frame (2.35m wide x 2.65m long)
+    const kBase = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.38, 2.65), kDarkWoodMat);
+    kBase.position.y = 0.22;
+    kingGroup.add(kBase);
+
+    // Tall carved colonial headboard & footboard
+    const kHead = new THREE.Mesh(new THREE.BoxGeometry(2.42, 1.45, 0.14), kWoodMat);
+    kHead.position.set(0, 0.75, -1.28);
+    kingGroup.add(kHead);
+
+    const kFoot = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.72, 0.12), kWoodMat);
+    kFoot.position.set(0, 0.38, 1.28);
+    kingGroup.add(kFoot);
+
+    // Corner finials on headboard & footboard
+    for (const [fx, fz, fy] of [
+      [-1.16, -1.28, 1.56],
+      [1.16, -1.28, 1.56],
+      [-1.16, 1.28, 0.82],
+      [1.16, 1.28, 0.82],
+    ]) {
+      const fin = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), brassMat);
+      fin.position.set(fx, fy, fz);
+      kingGroup.add(fin);
+    }
+
+    // Crisp white mattress sheets
+    const kSheet = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.24, 2.46), whiteSheetMat);
+    kSheet.position.set(0, 0.5, 0);
+    kingGroup.add(kSheet);
+
+    // Folded-down white top sheet edge
+    const kFold = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.09, 0.34), whiteSheetMat);
+    kFold.position.set(0, 0.64, -0.52);
+    kingGroup.add(kFold);
+
+    // Rich crimson-red bedcover draped over the lower 70% of the king bed
+    const kRedCover = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.12, 1.72), redCoverMat);
+    kRedCover.position.set(0, 0.63, 0.36);
+    kingGroup.add(kRedCover);
+
+    // Twin plump white pillows at the headboard
+    for (const px of [-0.55, 0.55]) {
+      const kPillow = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.16, 0.48), whiteSheetMat);
+      kPillow.position.set(px, 0.7, -0.96);
+      kingGroup.add(kPillow);
+    }
+    hall.add(kingGroup);
+
+    // Matching Nightstands flanking the king bed + dim bedside lamp
+    for (const nz of [7.55, 10.85]) {
+      const nStand = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.68, 0.62), kWoodMat);
+      nStand.position.set(-15.02, floorY + 0.34, nz);
+      hall.add(nStand);
+    }
+    const r2Lamp = new THREE.PointLight(0xffa448, 0.85, 10, 1.7);
+    r2Lamp.position.set(-14.9, floorY + 1.1, 7.55);
+    hall.add(r2Lamp);
+
+    // Large vintage rug & dresser in the wide bedroom
+    const r2Rug = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 2.6),
+      new THREE.MeshStandardMaterial({ color: 0x421518, roughness: 0.95 })
+    );
+    r2Rug.rotation.x = -Math.PI / 2;
+    r2Rug.position.set(-11.2, floorY + 0.012, 9.0);
+    hall.add(r2Rug);
+
+    const r2Dresser = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.05, 0.65), kWoodMat);
+    r2Dresser.position.set(-10.2, floorY + 0.525, 11.35);
+    hall.add(r2Dresser);
+
+    // Massive Mansion Window with White Curtains on Room 2 back wall (z = 11.74)
+    const r2WinGroup = new THREE.Group();
+    r2WinGroup.position.set(-12.2, floorY + 2.25, 11.74);
+    r2WinGroup.rotation.y = Math.PI;
+
+    const r2WinFrame = new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.55, 0.14), kWoodMat);
+    r2WinGroup.add(r2WinFrame);
+
+    const r2WinGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.55, 2.28),
+      new THREE.MeshStandardMaterial({
+        color: 0x243a5e,
+        emissive: 0x162844,
+        emissiveIntensity: 0.85,
+        roughness: 0.2,
+      })
+    );
+    r2WinGlass.position.z = 0.075;
+    r2WinGroup.add(r2WinGlass);
+
+    for (const mx of [-0.64, 0, 0.64]) {
+      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.28, 0.05), kWoodMat);
+      vBar.position.set(mx, 0, 0.085);
+      r2WinGroup.add(vBar);
+    }
+    for (const my of [-0.58, 0, 0.58]) {
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.05, 0.05), kWoodMat);
+      hBar.position.set(0, my, 0.085);
+      r2WinGroup.add(hBar);
+    }
+
+    // Curtain rod & flowing white curtains flanking both sides
+    const r2Rod = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 3.65, 8), brassMat);
+    r2Rod.rotation.z = Math.PI / 2;
+    r2Rod.position.set(0, 1.38, 0.18);
+    r2WinGroup.add(r2Rod);
+
+    const whiteCurtainMat = new THREE.MeshStandardMaterial({
+      color: 0xdcd7cc,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+    });
+    for (const cx of [-1.45, -1.18, 1.18, 1.45]) {
+      const fold = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 2.95, 10), whiteCurtainMat);
+      fold.position.set(cx, -0.1, 0.16);
+      r2WinGroup.add(fold);
+    }
+    hall.add(r2WinGroup);
+
+    // Antique Mughal Palace & Peacock Portrait hanging directly above the king-sized bed (x = -15.32)
+    const palaceTex = new THREE.TextureLoader().load('/assets/palace_painting.jpg');
+    const palaceFrameGroup = new THREE.Group();
+    const palOuter = new THREE.Mesh(new THREE.BoxGeometry(2.58, 1.72, 0.08), kDarkWoodMat);
+    palaceFrameGroup.add(palOuter);
+    const palCanvas = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.38, 1.54),
+      new THREE.MeshStandardMaterial({ map: palaceTex, roughness: 0.8 })
+    );
+    palCanvas.position.z = 0.045;
+    palaceFrameGroup.add(palCanvas);
+    palaceFrameGroup.position.set(-15.32, floorY + 2.68, 9.2);
+    palaceFrameGroup.rotation.y = Math.PI / 2;
+    hall.add(palaceFrameGroup);
 
     // --- ROOM 3 (Enlarged Haunted Colonial Study with Antique Dolls: x -17.2 to -9.8, z -12.6 to -5.5) ---
     makeRoomBox(-17.2, -9.8, -12.6, -5.5, 'zMax');
