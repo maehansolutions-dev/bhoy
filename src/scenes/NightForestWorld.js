@@ -61,8 +61,8 @@ export class NightForestWorld {
     this._buildGroundAndRoad();
     this._buildPropertyGate();
 
-    this.onProgress(20, 'Loading Vespa scooter (scooter.glb)...');
-    const scooterGltf = await this.loader.loadAsync('/objects/scooter.glb');
+    this.onProgress(20, 'Loading blue Vespa scooter (scooterblue.glb)...');
+    const scooterGltf = await this.loader.loadAsync('/objects/scooterblue.glb');
     this._setupScooter(scooterGltf.scene);
 
     this.onProgress(50, 'Building dense night forest...');

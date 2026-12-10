@@ -607,3 +607,110 @@ body,
     display: flex;
   }
 }
+
+/* First-Person Scooter Dashboard, Odometer & 2D Realistic Hands */
+.scooter-cockpit {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  width: min(620px, 68vw);
+  aspect-ratio: 2 / 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
+  transform-origin: center 88%;
+}
+
+.cockpit-hands-under {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.cockpit-img {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: brightness(0.76) contrast(1.1) drop-shadow(0 -8px 26px rgba(0, 0, 0, 0.88));
+}
+
+.cockpit-dial-svg {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: 21%;
+  height: 42%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+}
+
+.dash-needle {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: 0.65%;
+  height: 13.5%;
+  background: linear-gradient(180deg, #ff3b30, #b91c1c);
+  border-radius: 999px;
+  transform-origin: 50% 92%;
+  transform: translate(-50%, -92%) rotate(-125deg);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
+  z-index: 4;
+}
+
+.dash-needle-cap {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: 3.4%;
+  height: 6.8%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #27272a, #09090b);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  z-index: 5;
+}
+
+.dash-odo {
+  position: absolute;
+  left: 52.8%;
+  top: 68.5%;
+  transform: translate(-50%, -50%);
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #e08206;
+  color: #160c02;
+  font-family: 'Courier New', monospace;
+  font-weight: 800;
+  font-size: clamp(8px, 0.95vw, 11px);
+  letter-spacing: 0.03em;
+  z-index: 4;
+}
+
+.cockpit-hands-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+  filter: brightness(0.86) contrast(1.06);
+}
+
+.hand-left-over,
+.hand-left-under {
+  transform-origin: 78px 180px;
+}
+
+.hand-right-over,
+.hand-right-under {
+  transform-origin: 522px 180px;
+  transition: transform 0.12s ease-out;
+}

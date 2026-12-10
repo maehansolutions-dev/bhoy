@@ -50,6 +50,10 @@ class HorrorGame {
     this.flashlightBtn = document.getElementById('flashlight-btn');
     this.runHoldBtn = document.getElementById('run-hold-btn');
     this.openDoorBtn = document.getElementById('open-door-btn');
+    this.scooterCockpit = document.getElementById('scooter-cockpit');
+    this.dashNeedle = document.getElementById('dash-needle');
+    this.dashOdo = document.getElementById('dash-odo');
+    this.rightHandOver = document.getElementById('hand-right-group');
 
     // Three.js core
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
@@ -213,6 +217,7 @@ class HorrorGame {
     this.rideTelemetry.classList.remove('hidden');
     this.footTelemetry.classList.add('hidden');
     this.runHoldBtn.classList.add('hidden');
+    this.scooterCockpit.classList.remove('hidden');
 
     this.hudPhaseLabel.textContent = 'Riding Vespa to Plot No 6';
     this.hudObjective.textContent = 'Follow the forest road to Plot No 6, Mirzapur (~2 min ride)';
@@ -228,6 +233,7 @@ class HorrorGame {
   _enterCutscenePhase() {
     this.state = STATE.CUTSCENE;
     this.hud.classList.add('hidden');
+    this.scooterCockpit.classList.add('hidden');
     this.audio.stopScooterEngine();
     this.audio.playArrivalSting();
 
@@ -267,6 +273,7 @@ class HorrorGame {
     this.rideTelemetry.classList.add('hidden');
     this.footTelemetry.classList.remove('hidden');
     this.runHoldBtn.classList.remove('hidden');
+    this.scooterCockpit.classList.add('hidden');
 
     this.hudPhaseLabel.textContent = 'On Foot — Village Lane to Plot No 6';
     this.hudObjective.textContent = 'Walk down the village road through the Plot No 6 gate to the manor';
@@ -338,9 +345,30 @@ class HorrorGame {
     const mins = String(Math.floor(etaSec / 60)).padStart(2, '0');
     const secs = String(etaSec % 60).padStart(2, '0');
 
-    this.hudSpeed.textContent = String(Math.round(this.scooterSpeed * 3.6));
+    const speedKmh = Math.round(this.scooterSpeed * 3.6);
+    this.hudSpeed.textContent = String(speedKmh);
     this.hudDist.textContent = String(remaining);
     this.hudEta.textContent = `${mins}:${secs}`;
+
+    // Animate scooter dashboard, speedometer needle & live odometer
+    if (this.scooterCockpit) {
+      const steerTilt = -input.moveX * 4.5;
+      const bumpY = vib * 260;
+      const accelShift = input.moveY * 3;
+      this.scooterCockpit.style.transform = `translateX(-50%) rotate(${steerTilt}deg) translateY(${bumpY + accelShift}px)`;
+    }
+    if (this.rightHandOver) {
+      const throttleTwist = -input.moveY * 2.5;
+      this.rightHandOver.style.transform = `rotate(${throttleTwist}deg)`;
+    }
+    if (this.dashNeedle) {
+      const needleDeg = -125 + Math.min(1, speedKmh / 160) * 250;
+      this.dashNeedle.style.transform = `translate(-50%, -92%) rotate(${needleDeg}deg)`;
+    }
+    if (this.dashOdo) {
+      const riddenKm = Math.max(0, -this.scooterPos.z) / 1000;
+      this.dashOdo.textContent = `${(12567 + riddenKm).toFixed(1)} km`;
+    }
 
     const inFrontOfGate = this.scooterPos.z <= MANSION_Z + 10 && this.scooterPos.z >= MANSION_Z - 10;
     if ((inFrontOfGate && this.scooterSpeed < 3.5) || this.scooterPos.z <= MANSION_Z - 4) {

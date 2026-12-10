@@ -13,7 +13,7 @@
 1. **The Anonymous Call (Intro):**
    - **Sneha**, a sharp private detective who has solved several local cases, receives an anonymous late-night phone call.
    - The caller challenges her directly: *"If you're really as good as they say, solve the mystery of Plot No 6, Mirzapur, Murshidabad."*
-   - Accepting the challenge, Sneha grabs her flashlight, puts on her helmet/jacket, and heads out into the night on her Vespa (`objects/scooter.glb`).
+   - Accepting the challenge, Sneha grabs her flashlight, puts on her helmet/jacket, and heads out into the night on her Vespa (`objects/scooterblue.glb`).
 2. **The Forest Road Ride (~2 Minutes):**
    - Sneha rides her Vespa down a long, pitch-dark forest road flanked by dense trees (`objects/tree.glb`) on both sides.
    - **Atmosphere:** Nighttime fog, moonlight filtering through the canopy, her scooter's warm headlight cone cutting through the darkness, and ambient crickets & cicadas (`sounds/environment.mpeg`) layered with the Vespa engine hum (`sounds/bikesound.mpeg`).
@@ -34,7 +34,7 @@
 | :--- | :--- | :--- |
 | Horror Mansion | `objects/building.glb` | Destination mansion at Plot No 6, Mirzapur |
 | Forest Trees | `objects/tree.glb` | Instanced forest lining both sides of the road and surrounding the mansion |
-| Vespa Scooter | `objects/scooter.glb` | Sneha's vehicle; handlebars/front visible in first-person driving view and parked at the gate |
+| Vespa Scooter | `objects/scooterblue.glb` | Sneha's vehicle; first-person dashboard & hands visible while riding, parked at the gate |
 | Night Ambience | `sounds/environment.mpeg` | Continuous nighttime crickets & cicadas soundscape |
 | Scooter Engine | `sounds/bikesound.mpeg` | Vespa engine audio modulated by speed/throttle during the 2-minute ride |
 

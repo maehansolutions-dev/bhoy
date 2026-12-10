@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>ভয় — Detective Sneha</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <script type="module" crossorigin src="/assets/index-D3m_2Aqm.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-5Yj0eK9x.css">
+    <script type="module" crossorigin src="/assets/index-CBsL90a2.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-ODzRkWAC.css">
   </head>
   <body>
     <div id="game-root">
@@ -113,6 +113,214 @@
             </div>
             <button id="flashlight-btn" class="mini-btn">Flashlight [F]: ON</button>
           </div>
+        </div>
+
+        <!-- First-Person Scooter Dashboard, Odometer & Sneha's 2D Realistic Hands -->
+        <div id="scooter-cockpit" class="scooter-cockpit hidden" aria-hidden="true">
+          <!-- LAYER 1 (BEHIND HANDLEBAR GRIPS): Lower palm heel & curled fingertips disappearing behind grips -->
+          <svg viewBox="0 0 600 300" class="cockpit-hands-under" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="underPalmGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#5d3420" />
+                <stop offset="55%" stop-color="#3e2012" />
+                <stop offset="100%" stop-color="#221008" />
+              </linearGradient>
+              <linearGradient id="underTipGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#4d2918" />
+                <stop offset="100%" stop-color="#241109" />
+              </linearGradient>
+            </defs>
+            <!-- Left hand under-grip palm & curled fingertips peeking under the cylinder -->
+            <g class="hand-left-under">
+              <path d="M 38 192 C 44 206 68 214 96 208 C 114 204 126 194 126 184 L 42 182 Z" fill="url(#underPalmGrad)" />
+              <ellipse cx="48" cy="186" rx="10" ry="7" fill="url(#underTipGrad)" />
+              <ellipse cx="67" cy="184" rx="11" ry="8" fill="url(#underTipGrad)" />
+              <ellipse cx="87" cy="182" rx="10.5" ry="8" fill="url(#underTipGrad)" />
+              <ellipse cx="106" cy="180" rx="9.5" ry="7.5" fill="url(#underTipGrad)" />
+            </g>
+            <!-- Right hand under-grip palm & curled fingertips peeking under the throttle -->
+            <g class="hand-right-under">
+              <path d="M 562 192 C 556 206 532 214 504 208 C 486 204 474 194 474 184 L 558 182 Z" fill="url(#underPalmGrad)" />
+              <ellipse cx="552" cy="186" rx="10" ry="7" fill="url(#underTipGrad)" />
+              <ellipse cx="533" cy="184" rx="11" ry="8" fill="url(#underTipGrad)" />
+              <ellipse cx="513" cy="182" rx="10.5" ry="8" fill="url(#underTipGrad)" />
+              <ellipse cx="494" cy="180" rx="9.5" ry="7.5" fill="url(#underTipGrad)" />
+            </g>
+          </svg>
+
+          <!-- LAYER 2: Scooter Dashboard & Handlebar Grips -->
+          <img src="/assets/scooter_dashboard.png" alt="" class="cockpit-img" />
+
+          <!-- Clean dark dial face so only the live animated needle is shown -->
+          <svg viewBox="0 0 100 100" class="cockpit-dial-svg" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="50" cy="50" r="46" fill="#0e1116" />
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#f59e0b" stroke-width="0.9" stroke-opacity="0.45" />
+            <text x="50" y="34" text-anchor="middle" fill="#cbd5e1" font-size="7" font-style="italic" font-family="sans-serif">km/h</text>
+            <g fill="#fbbf24" font-size="6.5" font-weight="bold" font-family="sans-serif" text-anchor="middle">
+              <text x="20" y="69">0</text>
+              <text x="17" y="51">20</text>
+              <text x="23" y="32">40</text>
+              <text x="36" y="20">60</text>
+              <text x="50" y="16">80</text>
+              <text x="65" y="20">100</text>
+              <text x="77" y="32">120</text>
+              <text x="83" y="51">140</text>
+              <text x="80" y="69">160</text>
+            </g>
+          </svg>
+          <div id="dash-needle" class="dash-needle"></div>
+          <div class="dash-needle-cap"></div>
+          <div id="dash-odo" class="dash-odo">12567.0 km</div>
+
+          <!-- LAYER 3 (OVER HANDLEBAR GRIPS): Realistic 3D-shaded 2D Hands, Thumbs, Fingers & Trench Coat Sleeves -->
+          <svg viewBox="0 0 600 300" class="cockpit-hands-over" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- Soft contact & AO shadow filters -->
+              <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#05070c" flood-opacity="0.72" />
+              </filter>
+              <filter id="creaseBlur" x="-15%" y="-15%" width="130%" height="130%">
+                <feGaussianBlur stdDeviation="1.6" />
+              </filter>
+              <!-- Subtle fabric weave noise for trench coat -->
+              <filter id="fabricWeave" x="0%" y="0%" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="2" result="noise" />
+                <feColorMatrix type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.12  0 0 0 0 0.22  0 0 0 0.12 0" in="noise" result="tint" />
+                <feComposite in="tint" in2="SourceGraphic" operator="atop" />
+              </filter>
+
+              <!-- Multi-stop anatomical skin gradients (Sneha's warm complexion in night headlight) -->
+              <linearGradient id="dorsumL" x1="15%" y1="95%" x2="80%" y2="10%">
+                <stop offset="0%" stop-color="#693b24" />
+                <stop offset="28%" stop-color="#965e41" />
+                <stop offset="68%" stop-color="#be8260" />
+                <stop offset="100%" stop-color="#d8a280" />
+              </linearGradient>
+              <linearGradient id="dorsumR" x1="85%" y1="95%" x2="20%" y2="10%">
+                <stop offset="0%" stop-color="#693b24" />
+                <stop offset="28%" stop-color="#965e41" />
+                <stop offset="68%" stop-color="#be8260" />
+                <stop offset="100%" stop-color="#d8a280" />
+              </linearGradient>
+              <radialGradient id="knuckleGlow" cx="48%" cy="32%" r="60%">
+                <stop offset="0%" stop-color="#e4b392" stop-opacity="0.75" />
+                <stop offset="55%" stop-color="#b97b58" stop-opacity="0.25" />
+                <stop offset="100%" stop-color="#7c472c" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="fingerCyl" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#ca8e6b" />
+                <stop offset="32%" stop-color="#dfa987" />
+                <stop offset="65%" stop-color="#a26647" />
+                <stop offset="100%" stop-color="#4e2918" />
+              </linearGradient>
+              <linearGradient id="thumbWrapL" x1="0%" y1="0%" x2="100%" y2="65%">
+                <stop offset="0%" stop-color="#cf9471" />
+                <stop offset="55%" stop-color="#9c6243" />
+                <stop offset="100%" stop-color="#58301c" />
+              </linearGradient>
+              <linearGradient id="thumbWrapR" x1="100%" y1="0%" x2="0%" y2="65%">
+                <stop offset="0%" stop-color="#cf9471" />
+                <stop offset="55%" stop-color="#9c6243" />
+                <stop offset="100%" stop-color="#58301c" />
+              </linearGradient>
+
+              <!-- Realistic dark navy trench coat fabric gradients -->
+              <linearGradient id="trenchBaseL" x1="0%" y1="100%" x2="90%" y2="10%">
+                <stop offset="0%" stop-color="#04070e" />
+                <stop offset="45%" stop-color="#0d1626" />
+                <stop offset="82%" stop-color="#192842" />
+                <stop offset="100%" stop-color="#243757" />
+              </linearGradient>
+              <linearGradient id="trenchBaseR" x1="100%" y1="100%" x2="10%" y2="10%">
+                <stop offset="0%" stop-color="#04070e" />
+                <stop offset="45%" stop-color="#0d1626" />
+                <stop offset="82%" stop-color="#192842" />
+                <stop offset="100%" stop-color="#243757" />
+              </linearGradient>
+              <linearGradient id="cuffHighlight" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#334a6e" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#09101c" stop-opacity="0.1" />
+              </linearGradient>
+            </defs>
+
+            <!-- ==================== LEFT HAND & SLEEVE (Steady Grip) ==================== -->
+            <g id="hand-left-group" class="hand-left-over" filter="url(#softShadow)">
+              <!-- Wrist & forearm transition emerging seamlessly from sleeve cuff -->
+              <path d="M 16 258 L 40 198 C 48 182 72 174 96 184 L 106 208 L 76 268 Z" fill="url(#dorsumL)" />
+              <path d="M 44 205 C 58 202 74 206 88 214" fill="none" stroke="#532d1a" stroke-width="2" stroke-opacity="0.45" filter="url(#creaseBlur)" />
+
+              <!-- Back of Hand (Dorsum) resting naturally over the left grip -->
+              <path d="M 38 198 C 32 180 34 166 44 159 C 60 151 86 150 108 156 C 122 160 128 172 122 186 C 114 198 94 206 72 206 C 54 206 42 203 38 198 Z" fill="url(#dorsumL)" />
+              <!-- Subtle metacarpal tendon highlights -->
+              <path d="M 52 194 L 49 166 M 68 194 L 68 162 M 85 194 L 88 161 M 101 193 L 107 163" stroke="#e4b392" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.22" filter="url(#creaseBlur)" />
+              <!-- Knuckle ridge highlight -->
+              <ellipse cx="78" cy="162" rx="34" ry="11" fill="url(#knuckleGlow)" />
+
+              <!-- Thumb wrapping around the inner side of the left grip -->
+              <path d="M 96 196 C 114 200 132 194 139 182 C 144 173 134 164 120 168 C 109 172 100 180 94 190 Z" fill="url(#thumbWrapL)" />
+              <path d="M 118 173 C 127 171 134 174 136 180" fill="none" stroke="#eac0a2" stroke-width="1.6" stroke-opacity="0.35" stroke-linecap="round" />
+
+              <!-- Four individually sculpted fingers curving FORWARD & DOWNWARD over the cylindrical grip -->
+              <!-- Pinky finger (outermost, slightly shorter) -->
+              <path d="M 38 172 C 36 157 42 149 51 150 C 57 151 59 161 57 176 C 51 178 42 177 38 172 Z" fill="url(#fingerCyl)" />
+              <!-- Ring finger -->
+              <path d="M 55 166 C 54 150 61 143 71 144 C 77 145 79 156 76 174 C 69 176 59 174 55 166 Z" fill="url(#fingerCyl)" />
+              <!-- Middle finger (longest reach over grip) -->
+              <path d="M 74 163 C 74 146 82 140 92 141 C 98 142 99 154 96 173 C 89 175 78 172 74 163 Z" fill="url(#fingerCyl)" />
+              <!-- Index finger (innermost, curving toward switch housing) -->
+              <path d="M 94 164 C 95 148 103 143 112 145 C 118 147 118 158 114 174 C 107 176 98 173 94 164 Z" fill="url(#fingerCyl)" />
+
+              <!-- Inter-finger ambient occlusion creases & joint shadows -->
+              <path d="M 56 154 L 56 174 M 75 148 L 75 173 M 95 147 L 95 173" stroke="#3b1d0f" stroke-width="1.8" stroke-opacity="0.55" filter="url(#creaseBlur)" />
+              <path d="M 43 160 Q 48 158 53 160 M 61 156 Q 67 154 73 156 M 80 154 Q 86 152 92 154 M 100 156 Q 106 154 111 156" fill="none" stroke="#4f2917" stroke-width="1.4" stroke-opacity="0.5" />
+
+              <!-- Navy Trench Coat Sleeve (Left) with realistic fabric folds & cuff -->
+              <path d="M -18 305 L -18 232 C 10 214 34 202 52 199 C 68 202 88 214 96 232 C 74 260 44 286 16 305 Z" fill="url(#trenchBaseL)" filter="url(#fabricWeave)" />
+              <!-- Inner dark cuff opening shadow around wrist -->
+              <path d="M 44 201 C 62 202 82 214 93 230" fill="none" stroke="#03050a" stroke-width="5" stroke-opacity="0.75" filter="url(#creaseBlur)" />
+              <!-- Cuff trim & stitched trench-coat strap -->
+              <path d="M 28 212 C 48 212 72 224 84 242" fill="none" stroke="url(#cuffHighlight)" stroke-width="3.5" stroke-linecap="round" />
+              <path d="M 8 246 C 32 236 52 240 68 256" fill="none" stroke="#050912" stroke-width="4" stroke-opacity="0.65" filter="url(#creaseBlur)" />
+              <path d="M -4 268 C 18 256 38 258 52 272" fill="none" stroke="#293d5e" stroke-width="2" stroke-opacity="0.4" />
+            </g>
+
+            <!-- ==================== RIGHT HAND & SLEEVE (Throttle Grip) ==================== -->
+            <g id="hand-right-group" class="hand-right-over" filter="url(#softShadow)">
+              <!-- Wrist & forearm transition emerging from right sleeve cuff -->
+              <path d="M 584 258 L 560 198 C 552 182 528 174 504 184 L 494 208 L 524 268 Z" fill="url(#dorsumR)" />
+              <path d="M 556 205 C 542 202 526 206 512 214" fill="none" stroke="#532d1a" stroke-width="2" stroke-opacity="0.45" filter="url(#creaseBlur)" />
+
+              <!-- Back of Hand (Dorsum) positioned slightly higher/rolled for throttle control -->
+              <path d="M 562 197 C 568 179 565 165 554 158 C 538 150 512 149 491 156 C 478 160 472 172 478 186 C 486 198 506 206 528 206 C 546 206 558 202 562 197 Z" fill="url(#dorsumR)" />
+              <path d="M 548 193 L 550 165 M 532 193 L 532 161 M 515 193 L 512 160 M 499 192 L 493 162" stroke="#e4b392" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.22" filter="url(#creaseBlur)" />
+              <ellipse cx="522" cy="161" rx="34" ry="11" fill="url(#knuckleGlow)" />
+
+              <!-- Right Thumb wrapping around inner side near red kill-switch -->
+              <path d="M 504 196 C 486 200 468 194 461 182 C 456 173 466 164 480 168 C 491 172 500 180 506 190 Z" fill="url(#thumbWrapR)" />
+              <path d="M 482 173 C 473 171 466 174 464 180" fill="none" stroke="#eac0a2" stroke-width="1.6" stroke-opacity="0.35" stroke-linecap="round" />
+
+              <!-- Four individually sculpted fingers curving FORWARD & DOWNWARD over the right throttle -->
+              <!-- Pinky finger -->
+              <path d="M 562 171 C 564 156 558 148 549 149 C 543 150 541 160 543 175 C 549 177 558 176 562 171 Z" fill="url(#fingerCyl)" />
+              <!-- Ring finger -->
+              <path d="M 545 165 C 546 149 539 142 529 143 C 523 144 521 155 524 173 C 531 175 541 173 545 165 Z" fill="url(#fingerCyl)" />
+              <!-- Middle finger -->
+              <path d="M 526 162 C 526 145 518 139 508 140 C 502 141 501 153 504 172 C 511 174 522 171 526 162 Z" fill="url(#fingerCyl)" />
+              <!-- Index finger (slightly angled for throttle/brake readiness) -->
+              <path d="M 506 163 C 505 147 497 142 488 144 C 482 146 482 157 486 173 C 493 175 502 172 506 163 Z" fill="url(#fingerCyl)" />
+
+              <!-- Inter-finger ambient occlusion creases & joint shadows -->
+              <path d="M 544 153 L 544 173 M 525 147 L 525 172 M 505 146 L 505 172" stroke="#3b1d0f" stroke-width="1.8" stroke-opacity="0.55" filter="url(#creaseBlur)" />
+              <path d="M 557 159 Q 552 157 547 159 M 539 155 Q 533 153 527 155 M 520 153 Q 514 151 508 153 M 500 155 Q 494 153 489 155" fill="none" stroke="#4f2917" stroke-width="1.4" stroke-opacity="0.5" />
+
+              <!-- Navy Trench Coat Sleeve (Right) with realistic fabric folds & cuff -->
+              <path d="M 618 305 L 618 232 C 590 214 566 202 548 199 C 532 202 512 214 504 232 C 526 260 556 286 584 305 Z" fill="url(#trenchBaseR)" filter="url(#fabricWeave)" />
+              <path d="M 556 201 C 538 202 518 214 507 230" fill="none" stroke="#03050a" stroke-width="5" stroke-opacity="0.75" filter="url(#creaseBlur)" />
+              <path d="M 572 212 C 552 212 528 224 516 242" fill="none" stroke="url(#cuffHighlight)" stroke-width="3.5" stroke-linecap="round" />
+              <path d="M 592 246 C 568 236 548 240 532 256" fill="none" stroke="#050912" stroke-width="4" stroke-opacity="0.65" filter="url(#creaseBlur)" />
+              <path d="M 604 268 C 582 256 562 258 548 272" fill="none" stroke="#293d5e" stroke-width="2" stroke-opacity="0.4" />
+            </g>
+          </svg>
         </div>
 
         <!-- On-Screen Virtual Joystick (Walk / Run / Steer) -->
