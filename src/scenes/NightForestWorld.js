@@ -1079,10 +1079,25 @@ export class NightForestWorld {
     midTrim.position.y = 1.92;
     clock.add(midTrim);
 
-    // Upper clock hood
+    // Upper clock hood with flanking turned columns
     const hood = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.44), mahogMat);
     hood.position.y = 2.31;
     clock.add(hood);
+
+    for (const cx of [-0.36, 0.36]) {
+      const hoodCol = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.72, 10), darkMahogMat);
+      hoodCol.position.set(cx, 2.31, 0.22);
+      clock.add(hoodCol);
+
+      const waistCol = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1.38, 10), darkMahogMat);
+      waistCol.position.set(cx * 0.96, 1.2, 0.2);
+      clock.add(waistCol);
+    }
+
+    // Brass decorative plaque on base
+    const basePlaque = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.03), brassMat);
+    basePlaque.position.set(0, 0.24, 0.25);
+    clock.add(basePlaque);
 
     // Ornate Gold & Cream Clock Dial (canvas texture)
     const dialCanvas = document.createElement('canvas');
@@ -1521,10 +1536,11 @@ export class NightForestWorld {
     chand.add(chandLight);
     hall.add(chand);
 
-    // Entry on the right: Antique Mahogany Grandfather Clock with movable brass pendulum
+    // Grand Mahogany Grandfather Clock centered on the right hall wall under the chandelier
     const clock = this._createGrandfatherClock();
-    clock.position.set(frontX - 0.9, floorY, -4.75);
-    clock.rotation.y = -Math.PI / 5;
+    clock.position.set(-3.5, floorY, -5.08);
+    clock.rotation.y = 0;
+    clock.scale.setScalar(1.65);
     this.clockObject = clock;
     hall.add(clock);
 
