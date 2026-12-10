@@ -432,7 +432,12 @@ class HorrorGame {
     if (insideManor) {
       const lx = this.playerPos.x - mansionBaseX;
       const lz = this.playerPos.z - MANSION_Z;
-      if (lz > 5.2 && lx > 0) {
+      if (this.interiorFloorY >= 3.5) {
+        // First-Floor U-shaped Wrap-Around Gallery bounds (stay inside railings)
+        const inWing = Math.abs(lz) >= 3.45;
+        minX = mansionBaseX - 18.4;
+        maxX = inWing ? mansionBaseX + 1.6 : mansionBaseX - 14.8;
+      } else if (lz > 5.2 && lx > 0) {
         // Inside Colonial Kitchen
         minX = mansionBaseX + 0.6;
       } else if (lz > 5.2 && lx > -7.7 && lx < -3.2) {
@@ -463,20 +468,33 @@ class HorrorGame {
     this.playerPos.x = Math.max(minX, Math.min(maxX, this.playerPos.x));
     if (insideManor) {
       const lx = this.playerPos.x - mansionBaseX;
-      const nearKitchenArch = lx > 0.5 && lx < 6.9;
-      const nearRoom1Door = this.world.isRoomOpen('room1') && lx > -6.3 && lx < -4.7;
-      const nearRoom2Door = this.world.isRoomOpen('room2') && lx > -10.3 && lx < -8.7;
-      const nearRoom3Door = this.world.isRoomOpen('room3') && lx > -14.3 && lx < -12.7;
-      const inSideRoomPosZ = this.playerPos.z > MANSION_Z + 5.2;
-      const inSideRoomNegZ = this.playerPos.z < MANSION_Z - 5.2;
+      if (this.interiorFloorY >= 3.5) {
+        let minZ = MANSION_Z - 5.0;
+        let maxZ = MANSION_Z + 5.0;
+        if (lx > -14.6) {
+          if (this.playerPos.z >= MANSION_Z) {
+            minZ = MANSION_Z + 3.65;
+          } else {
+            maxZ = MANSION_Z - 3.65;
+          }
+        }
+        this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
+      } else {
+        const nearKitchenArch = lx > 0.5 && lx < 6.9;
+        const nearRoom1Door = this.world.isRoomOpen('room1') && lx > -6.3 && lx < -4.7;
+        const nearRoom2Door = this.world.isRoomOpen('room2') && lx > -10.3 && lx < -8.7;
+        const nearRoom3Door = this.world.isRoomOpen('room3') && lx > -14.3 && lx < -12.7;
+        const inSideRoomPosZ = this.playerPos.z > MANSION_Z + 5.2;
+        const inSideRoomNegZ = this.playerPos.z < MANSION_Z - 5.2;
 
-      const maxZ = nearKitchenArch
-        ? MANSION_Z + 12.6
-        : nearRoom1Door || nearRoom2Door || inSideRoomPosZ
-          ? MANSION_Z + (lx <= -7.7 ? 11.1 : 10.5)
-          : MANSION_Z + 5.0;
-      const minZ = nearRoom3Door || inSideRoomNegZ ? MANSION_Z - 11.8 : MANSION_Z - 5.0;
-      this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
+        const maxZ = nearKitchenArch
+          ? MANSION_Z + 12.6
+          : nearRoom1Door || nearRoom2Door || inSideRoomPosZ
+            ? MANSION_Z + (lx <= -7.7 ? 11.1 : 10.5)
+            : MANSION_Z + 5.0;
+        const minZ = nearRoom3Door || inSideRoomNegZ ? MANSION_Z - 11.8 : MANSION_Z - 5.0;
+        this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
+      }
     } else {
       this.playerPos.z = Math.max(MANSION_Z - 24, Math.min(MANSION_Z + 24, this.playerPos.z));
     }

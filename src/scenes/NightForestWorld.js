@@ -1172,7 +1172,7 @@ export class NightForestWorld {
     this.interiorGroup = hall;
 
     const floorY = 0.92;
-    const ceilingY = 7.8;
+    const ceilingY = 9.2;
     const wallH = ceilingY - floorY;
     const backX = -19;
     const hallLen = frontX - backX;
@@ -1414,24 +1414,120 @@ export class NightForestWorld {
     stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(innerCurve, 32, 0.042, 8, false), treadMat));
     stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(outerCurve, 32, 0.042, 8, false), treadMat));
 
-    // Upper mezzanine 2nd-floor balcony landing at the top of the far-left stairs (y = floorY + 3.74 = 4.66)
-    const topY = floorY + 3.74;
-    const landing = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 6.8), riserMat);
-    landing.position.set(-16.7, topY - 0.12, 1.4);
-    stairGroup.add(landing);
+    // ==================== FIRST-FLOOR U-SHAPED WRAP-AROUND GALLERY ====================
+    const topY = floorY + 3.74; // 4.66
+    const galWoodMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8 });
+    const galTrimMat = new THREE.MeshStandardMaterial({ color: 0x1a100a, roughness: 0.86 });
 
-    // 2nd-floor balcony railing along the open +X and -Z edges
-    const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 4.2), treadMat);
-    railTop.position.set(-14.45, topY + 0.95, 0.1);
-    stairGroup.add(railTop);
-    for (let rz = -1.8; rz <= 2.0; rz += 0.45) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.95, 6), ironMat);
-      post.position.set(-14.45, topY + 0.47, rz);
-      stairGroup.add(post);
+    // 1. Back gallery deck (x: -19.0 to -14.4, z: -5.5 to +5.5)
+    const backDeck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 11.0), galWoodMat);
+    backDeck.position.set(-16.7, topY - 0.13, 0);
+    stairGroup.add(backDeck);
+
+    // 2. Left & Right cantilevered gallery wings (x: -14.4 to +2.0, z: ±3.3 to ±5.5)
+    const wingLen = 16.4;
+    const wingCenterX = -14.4 + wingLen * 0.5;
+    for (const side of [-1, 1]) {
+      const wingDeck = new THREE.Mesh(new THREE.BoxGeometry(wingLen, 0.26, 2.2), galWoodMat);
+      wingDeck.position.set(wingCenterX, topY - 0.13, side * 4.4);
+      stairGroup.add(wingDeck);
+
+      // Decorative fascia molding & carved corbel brackets underneath each wing
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(wingLen, 0.34, 0.14), galTrimMat);
+      fascia.position.set(wingCenterX, topY - 0.2, side * 3.32);
+      stairGroup.add(fascia);
+
+      for (let cx = -13.5; cx <= 1.5; cx += 3.0) {
+        const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.55, 0.75), galTrimMat);
+        corbel.position.set(cx, topY - 0.52, side * 5.05);
+        stairGroup.add(corbel);
+      }
+
+      // Wing handrail & turned wooden balusters along z = ±3.35
+      const wingRail = new THREE.Mesh(new THREE.BoxGeometry(wingLen, 0.09, 0.1), treadMat);
+      wingRail.position.set(wingCenterX, topY + 0.96, side * 3.35);
+      stairGroup.add(wingRail);
+
+      for (let rx = -14.2; rx <= 1.8; rx += 0.38) {
+        const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
+        bal.position.set(rx, topY + 0.47, side * 3.35);
+        stairGroup.add(bal);
+      }
+
+      // End cap railing at x = +2.0
+      const endCapRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 2.15), treadMat);
+      endCapRail.position.set(1.98, topY + 0.96, side * 4.4);
+      stairGroup.add(endCapRail);
+      for (let ez = 3.55; ez <= 5.25; ez += 0.38) {
+        const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
+        bal.position.set(1.98, topY + 0.47, side * ez);
+        stairGroup.add(bal);
+      }
     }
-    const endRail = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.08, 0.08), treadMat);
-    endRail.position.set(-16.7, topY + 0.95, -1.95);
-    stairGroup.add(endRail);
+
+    // Back gallery railing overlooking the hall (x = -14.45, z: -3.35 to +2.05, leaving stair entry open)
+    const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 5.4), treadMat);
+    backRail.position.set(-14.45, topY + 0.96, -0.65);
+    stairGroup.add(backRail);
+    for (let rz = -3.2; rz <= 1.9; rz += 0.38) {
+      const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
+      bal.position.set(-14.45, topY + 0.47, rz);
+      stairGroup.add(bal);
+    }
+
+    // Upper-floor closed colonial doors, framed paintings & warm wall sconces
+    const sconceBulbMat = new THREE.MeshBasicMaterial({ color: 0xffc864 });
+    const addUpperSconce = (sx, sz, rotY) => {
+      const sg = new THREE.Group();
+      sg.position.set(sx, topY + 2.05, sz);
+      sg.rotation.y = rotY;
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.04), brassMat);
+      sg.add(plate);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 8), sconceBulbMat);
+      flame.position.set(0, 0.12, 0.1);
+      sg.add(flame);
+      const sLight = new THREE.PointLight(0xff9e3d, 0.95, 8.5, 1.8);
+      sLight.position.set(0, 0.15, 0.25);
+      sg.add(sLight);
+      hall.add(sg);
+    };
+
+    // Back upper gallery wall: 2 doors + central palace painting + sconces
+    for (const dz of [1.85, -3.35]) {
+      const uDoor = this._createClosedRoomDoor('Upper');
+      uDoor.group.position.set(-18.95, topY, dz);
+      uDoor.group.rotation.y = Math.PI / 2;
+      hall.add(uDoor.group);
+    }
+    const upperTexLoader = new THREE.TextureLoader();
+    const upperBackArt = new THREE.Group();
+    const ubFrame = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.55, 0.08), galTrimMat);
+    upperBackArt.add(ubFrame);
+    const ubPic = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, 1.36),
+      new THREE.MeshStandardMaterial({ map: upperTexLoader.load('/assets/palace_painting.jpg'), roughness: 0.8 })
+    );
+    ubPic.position.z = 0.045;
+    upperBackArt.add(ubPic);
+    upperBackArt.position.set(-18.92, topY + 2.25, -0.75);
+    upperBackArt.rotation.y = Math.PI / 2;
+    hall.add(upperBackArt);
+    addUpperSconce(-18.9, -2.1, Math.PI / 2);
+    addUpperSconce(-18.9, 0.6, Math.PI / 2);
+
+    // Left & Right upper gallery walls: doors, frames & sconces
+    for (const side of [-1, 1]) {
+      const wz = side * 5.45;
+      const rot = side === 1 ? Math.PI : 0;
+      for (const dx of [-4.2, -10.4]) {
+        const uDoor = this._createClosedRoomDoor('Upper');
+        uDoor.group.position.set(dx, topY, wz);
+        uDoor.group.rotation.y = rot;
+        hall.add(uDoor.group);
+      }
+      addUpperSconce(-7.3, side * 5.42, rot);
+      addUpperSconce(-1.2, side * 5.42, rot);
+    }
 
     hall.add(stairGroup);
 
@@ -1444,7 +1540,7 @@ export class NightForestWorld {
 
     // Hanging Vintage Distressed Cream 6-Arm Candelabra Chandelier
     const chand = new THREE.Group();
-    chand.position.set(-3.5, ceilingY - 1.2, 0);
+    chand.position.set(-3.5, ceilingY - 2.3, 0);
 
     const creamChandelierMat = new THREE.MeshStandardMaterial({
       color: 0xd8cfc0,
@@ -1464,8 +1560,8 @@ export class NightForestWorld {
     canopy.position.y = -0.04;
     chand.add(canopy);
 
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6), creamChandelierMat);
-    chain.position.y = -0.5;
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 6), creamChandelierMat);
+    chain.position.y = 0.25;
     chand.add(chain);
 
     const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 8, 16), creamChandelierMat);
@@ -2762,9 +2858,14 @@ export class NightForestWorld {
     const groundY = 0.92;
     const topY = 0.92 + 3.74;
 
-    // 2nd-floor balcony landing (only if Sneha is already high enough on the stairs/balcony)
-    if (currentFloorY >= 3.1 && lx >= -19.0 && lx <= -14.4 && lz >= -1.9 && lz <= 4.8) {
-      return topY;
+    // U-shaped First-Floor Gallery (only if Sneha is already high enough on the stairs/gallery)
+    if (currentFloorY >= 3.1) {
+      const onBackGallery = lx >= -19.0 && lx <= -14.4 && lz >= -5.5 && lz <= 5.5;
+      const onLeftWing = lx >= -14.6 && lx <= 2.0 && lz >= 3.3 && lz <= 5.5;
+      const onRightWing = lx >= -14.6 && lx <= 2.0 && lz >= -5.5 && lz <= -3.3;
+      if (onBackGallery || onLeftWing || onRightWing) {
+        return topY;
+      }
     }
 
     // Curved staircase arc around (pivotX = -15.6, pivotZ = 1.4)
