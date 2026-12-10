@@ -35,6 +35,14 @@ export class NightForestWorld {
     this.interiorGroup = null;
     this.chandLight = null;
     this.chandBulbMat = null;
+    this.chandGroup = null;
+    this.chandChain = null;
+    this.chandBrokenGroup = null;
+    this.chandFalling = false;
+    this.chandBroken = false;
+    this.chandVelY = 0;
+    this.upperSconceLights = [];
+    this.sconceBulbMat = null;
     this.kitchenLights = [];
     this.clockObject = null;
     this.clockPendulum = null;
@@ -1475,8 +1483,15 @@ export class NightForestWorld {
       stairGroup.add(bal);
     }
 
-    // Upper-floor closed colonial doors, framed paintings & warm wall sconces
-    const sconceBulbMat = new THREE.MeshBasicMaterial({ color: 0xffc864 });
+    // Upper-floor closed colonial doors, framed paintings & dim flickering wall sconces
+    const sconceBulbMat = new THREE.MeshStandardMaterial({
+      color: 0x7c6848,
+      emissive: 0xffa038,
+      emissiveIntensity: 0.35,
+      roughness: 0.35,
+    });
+    this.sconceBulbMat = sconceBulbMat;
+
     const addUpperSconce = (sx, sz, rotY) => {
       const sg = new THREE.Group();
       sg.position.set(sx, topY + 2.05, sz);
@@ -1486,8 +1501,9 @@ export class NightForestWorld {
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 8), sconceBulbMat);
       flame.position.set(0, 0.12, 0.1);
       sg.add(flame);
-      const sLight = new THREE.PointLight(0xff9e3d, 0.95, 8.5, 1.8);
+      const sLight = new THREE.PointLight(0xff9838, 0.22, 6.5, 2.2);
       sLight.position.set(0, 0.15, 0.25);
+      this.upperSconceLights.push(sLight);
       sg.add(sLight);
       hall.add(sg);
     };
@@ -1541,6 +1557,7 @@ export class NightForestWorld {
     // Hanging Vintage Distressed Cream 6-Arm Candelabra Chandelier
     const chand = new THREE.Group();
     chand.position.set(-3.5, ceilingY - 2.3, 0);
+    this.chandGroup = chand;
 
     const creamChandelierMat = new THREE.MeshStandardMaterial({
       color: 0xd8cfc0,
@@ -1562,6 +1579,7 @@ export class NightForestWorld {
 
     const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 6), creamChandelierMat);
     chain.position.y = 0.25;
+    this.chandChain = chain;
     chand.add(chain);
 
     const topLoop = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 8, 16), creamChandelierMat);
@@ -1631,6 +1649,24 @@ export class NightForestWorld {
     this.chandLight = chandLight;
     chand.add(chandLight);
     hall.add(chand);
+
+    // Scattered broken chandelier debris on the carpet (hidden until crash impact)
+    const debris = new THREE.Group();
+    debris.position.set(-3.5, floorY + 0.03, 0);
+    debris.visible = false;
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const dist = 0.35 + Math.random() * 1.15;
+      const shard = new THREE.Mesh(
+        i % 3 === 0 ? new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6) : new THREE.BoxGeometry(0.14, 0.04, 0.08),
+        creamChandelierMat
+      );
+      shard.position.set(Math.cos(ang) * dist, 0.02, Math.sin(ang) * dist);
+      shard.rotation.set(Math.random() * 0.4, Math.random() * Math.PI, Math.random() * 0.4);
+      debris.add(shard);
+    }
+    this.chandBrokenGroup = debris;
+    hall.add(debris);
 
     // Grand Mahogany Grandfather Clock centered on the right hall wall under the chandelier
     const clock = this._createGrandfatherClock();
@@ -2901,20 +2937,65 @@ export class NightForestWorld {
     return pos;
   }
 
-  updateInteriorLights(elapsedSec, dt = 0.016) {
-    if (!this.chandLight || !this.interiorGroup?.visible) return;
-    // Barely-glowing eerie chandelier flicker with near-blackout sputters
-    const wave =
-      Math.sin(elapsedSec * 8.5) * 0.28 +
-      Math.sin(elapsedSec * 23.1) * 0.22 +
-      Math.sin(elapsedSec * 41.7) * 0.14;
-    const dipTrigger = Math.sin(elapsedSec * 2.7) * Math.sin(elapsedSec * 5.9);
-    const dip = dipTrigger > 0.65 ? 0.08 : dipTrigger > 0.4 ? 0.35 : 1.0;
-    const factor = Math.max(0.05, (0.85 + wave) * dip);
+  triggerChandelierFall() {
+    if (this.chandFalling || this.chandBroken) return false;
+    this.chandFalling = true;
+    this.chandVelY = -0.5;
+    if (this.chandChain) this.chandChain.visible = false;
+    return true;
+  }
 
-    this.chandLight.intensity = 0.55 * factor;
-    if (this.chandBulbMat) {
-      this.chandBulbMat.emissiveIntensity = 0.35 * factor;
+  updateInteriorLights(elapsedSec, dt = 0.016, onChandelierImpact = null) {
+    if (!this.chandLight || !this.interiorGroup?.visible) return;
+
+    // Chandelier fall & smash physics
+    if (this.chandFalling && this.chandGroup) {
+      this.chandVelY -= 14.5 * dt;
+      this.chandGroup.position.y += this.chandVelY * dt;
+      this.chandGroup.rotation.z += 0.45 * dt;
+      this.chandGroup.rotation.x += 0.75 * dt;
+
+      if (this.chandGroup.position.y <= 2.35) {
+        this.chandFalling = false;
+        this.chandBroken = true;
+        this.chandGroup.position.y = 1.45;
+        this.chandGroup.rotation.set(1.38, 0.3, 0.45);
+        this.chandLight.intensity = 0;
+        if (this.chandBulbMat) this.chandBulbMat.emissiveIntensity = 0;
+        if (this.chandBrokenGroup) this.chandBrokenGroup.visible = true;
+        if (onChandelierImpact) onChandelierImpact();
+      }
+    }
+
+    // Barely-glowing eerie chandelier flicker (while intact)
+    if (!this.chandBroken) {
+      const wave =
+        Math.sin(elapsedSec * 8.5) * 0.28 +
+        Math.sin(elapsedSec * 23.1) * 0.22 +
+        Math.sin(elapsedSec * 41.7) * 0.14;
+      const dipTrigger = Math.sin(elapsedSec * 2.7) * Math.sin(elapsedSec * 5.9);
+      const dip = dipTrigger > 0.65 ? 0.08 : dipTrigger > 0.4 ? 0.35 : 1.0;
+      const factor = Math.max(0.05, (0.85 + wave) * dip);
+
+      this.chandLight.intensity = 0.55 * factor;
+      if (this.chandBulbMat) {
+        this.chandBulbMat.emissiveIntensity = 0.35 * factor;
+      }
+    }
+
+    // Dim & flicker the First-Floor upper gallery sconces just like the lower level
+    const uWave =
+      Math.sin(elapsedSec * 9.1 + 2.2) * 0.3 +
+      Math.sin(elapsedSec * 24.3 + 1.1) * 0.22;
+    const uDipTrigger = Math.sin(elapsedSec * 3.1 + 0.8) * Math.sin(elapsedSec * 6.3);
+    const uDip = uDipTrigger > 0.62 ? 0.06 : uDipTrigger > 0.35 ? 0.32 : 1.0;
+    const uFactor = Math.max(0.04, (0.82 + uWave) * uDip);
+
+    for (const sl of this.upperSconceLights) {
+      sl.intensity = 0.22 * uFactor;
+    }
+    if (this.sconceBulbMat) {
+      this.sconceBulbMat.emissiveIntensity = 0.32 * uFactor;
     }
 
     // Independent spooky flicker for the two kitchen pendant lanterns

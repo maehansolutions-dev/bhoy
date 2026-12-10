@@ -102,6 +102,7 @@ class HorrorGame {
     this.bobTimer = 0;
     this.flashlightOn = true;
     this.interiorFloorY = 0.92;
+    this.chandelierTriggered = false;
 
     this.lastTime = performance.now();
 
@@ -512,9 +513,19 @@ class HorrorGame {
       eyeHeight = this.interiorFloorY + 1.68;
 
       if (this.interiorFloorY >= 4.1) {
-        this.hudPhaseLabel.textContent = 'Second Floor Balcony — Plot No 6';
+        this.hudPhaseLabel.textContent = 'First Floor Gallery — Plot No 6';
       } else {
         this.hudPhaseLabel.textContent = 'Inside Plot No 6 Manor';
+      }
+
+      // Twist: walking in front of the upper door above the kitchen triggers the chandelier crash!
+      if (insideManor && this.interiorFloorY >= 3.5 && !this.chandelierTriggered) {
+        const lx = this.playerPos.x - mansionBaseX;
+        const lz = this.playerPos.z - MANSION_Z;
+        if (Math.hypot(lx - -4.2, lz - 4.4) < 2.2) {
+          this.chandelierTriggered = true;
+          this.world.triggerChandelierFall();
+        }
       }
 
       const clockPos = this.world.getClockWorldPosition();
@@ -524,10 +535,12 @@ class HorrorGame {
         this.hudObjective.textContent = 'Press Ctrl+B (or click Open Door) to open this room';
       } else {
         this.openDoorBtn.classList.add('hidden');
-        if (clockPos && Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z) < 3.2) {
+        if (this.world.chandFalling) {
+          this.hudObjective.textContent = 'What was that?! The chandelier just crashed!';
+        } else if (clockPos && Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z) < 3.2) {
           this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
         } else {
-          this.hudObjective.textContent = 'Explore the ground floor, kitchen, rooms, and 2nd-floor staircase';
+          this.hudObjective.textContent = 'Explore the ground floor, kitchen, rooms, and 1st-floor gallery';
         }
       }
     } else if (onStairsCorridor && this.playerPos.x < stairStart) {
@@ -564,7 +577,9 @@ class HorrorGame {
     this.lastTime = now;
 
     this.world.updateDoorAnimation(dt);
-    this.world.updateInteriorLights(now * 0.001, dt);
+    this.world.updateInteriorLights(now * 0.001, dt, () => {
+      this.audio.playChandelierCrash();
+    });
 
     if (this.state === STATE.DRIVING) {
       this._updateDriving(dt);

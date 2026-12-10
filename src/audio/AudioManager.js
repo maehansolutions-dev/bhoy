@@ -29,6 +29,10 @@ export class AudioManager {
     this.mansionAudio.volume = 0.55;
     this.mansionAudio.preload = 'auto';
 
+    this.chandelierAudio = new Audio('/sounds/chandelier.mpeg');
+    this.chandelierAudio.volume = 0.92;
+    this.chandelierAudio.preload = 'auto';
+
     this.isInsideMansion = false;
 
     this.isStarted = false;
@@ -130,5 +134,10 @@ export class AudioManager {
   playDoorCreak() {
     this.doorAudio.currentTime = 0;
     this.doorAudio.play().catch(() => {});
+  }
+
+  playChandelierCrash() {
+    this.chandelierAudio.currentTime = 0;
+    this.chandelierAudio.play().catch(() => {});
   }
 }
