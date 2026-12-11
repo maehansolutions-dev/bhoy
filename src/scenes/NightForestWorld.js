@@ -1668,11 +1668,11 @@ export class NightForestWorld {
     this.chandBrokenGroup = debris;
     hall.add(debris);
 
-    // Grand Mahogany Grandfather Clock centered on the right hall wall under the chandelier
+    // Grand Mahogany Grandfather Clock placed beside the front entrance door
     const clock = this._createGrandfatherClock();
-    clock.position.set(-3.5, floorY, -5.08);
-    clock.rotation.y = 0;
-    clock.scale.setScalar(1.65);
+    clock.position.set(frontX - 0.45, floorY, doorMinZ - 1.15);
+    clock.rotation.y = -Math.PI / 2;
+    clock.scale.setScalar(1.45);
     this.clockObject = clock;
     hall.add(clock);
 
