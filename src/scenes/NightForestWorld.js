@@ -44,6 +44,11 @@ export class NightForestWorld {
     this.upperSconceLights = [];
     this.sconceBulbMat = null;
     this.kitchenLights = [];
+    this.upperInnerLight = null;
+    this.upperInnerBulbMat = null;
+    this.upperInnerLightOn = false;
+    this.upperInnerLightTimer = 0;
+    this.upperSwitchLever = null;
     this.clockObject = null;
     this.clockPendulum = null;
     this.pendulumAngle = 0.08;
@@ -1431,10 +1436,15 @@ export class NightForestWorld {
     const galWoodMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8 });
     const galTrimMat = new THREE.MeshStandardMaterial({ color: 0x1a100a, roughness: 0.86 });
 
-    // 1. Back gallery deck (x: -19.0 to -14.4, z: -5.5 to +5.5)
-    const backDeck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 11.0), galWoodMat);
-    backDeck.position.set(-16.7, topY - 0.13, 0);
+    // 1. Back gallery deck (x: -19.0 to -14.4, z: -5.5 to +2.75 — leaves spiral stair opening clear)
+    const backDeck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 8.25), galWoodMat);
+    backDeck.position.set(-16.7, topY - 0.13, -1.375);
     stairGroup.add(backDeck);
+
+    // Corner bridge connecting back deck to the left gallery wing inside the stair inner curve
+    const cornerBridge = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.26, 1.5), galWoodMat);
+    cornerBridge.position.set(-14.3, topY - 0.13, 2.75);
+    stairGroup.add(cornerBridge);
 
     // 2. Left & Right cantilevered gallery wings (x: -14.4 to +2.0, z: ±3.3 to ±5.5)
     const wingLen = 16.4;
@@ -1634,9 +1644,51 @@ export class NightForestWorld {
     const uAdjChest = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.65), galTrimMat);
     uAdjChest.position.set(-11.4, topY + 0.36, 9.5);
     hall.add(uAdjChest);
-    const uAdjLight = new THREE.PointLight(0x6d7fa3, 0.25, 7.5, 1.9);
-    uAdjLight.position.set(-9.7, uRoomCeilY - 0.5, 8.0);
-    hall.add(uAdjLight);
+
+    // Single Hanging Brass & Glass Pendant Light in the inner upper room (matches kitchen pendant design)
+    const uInnerGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xaab4bd,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.2,
+    });
+    const uInnerBulbMat = new THREE.MeshStandardMaterial({
+      color: 0x8a795d,
+      emissive: 0xffa038,
+      emissiveIntensity: 0,
+      roughness: 0.3,
+    });
+    this.upperInnerBulbMat = uInnerBulbMat;
+
+    const uInnerBrassMat = new THREE.MeshStandardMaterial({ color: 0x9c7b38, metalness: 0.78, roughness: 0.32 });
+    const uRod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 6), uInnerBrassMat);
+    uRod.position.set(-9.7, uRoomCeilY - 0.5, 8.0);
+    hall.add(uRod);
+
+    const uShade = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.42, 14), uInnerGlassMat);
+    uShade.position.set(-9.7, uRoomCeilY - 1.02, 8.0);
+    hall.add(uShade);
+
+    const uBulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), uInnerBulbMat);
+    uBulb.position.set(-9.7, uRoomCeilY - 1.0, 8.0);
+    hall.add(uBulb);
+
+    const uInnerLight = new THREE.PointLight(0xff9c3b, 0, 9.5, 2.0);
+    uInnerLight.position.set(-9.7, uRoomCeilY - 1.02, 8.0);
+    this.upperInnerLight = uInnerLight;
+    hall.add(uInnerLight);
+
+    // Wall light switch beside the inner room entrance (Ctrl+1)
+    const switchGroup = new THREE.Group();
+    switchGroup.position.set(-7.15, topY + 1.38, 9.25);
+    const swPlate = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.14), uInnerBrassMat);
+    switchGroup.add(swPlate);
+    const swLever = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.03), galTrimMat);
+    swLever.position.set(0.025, 0, 0);
+    swLever.rotation.z = -0.38;
+    this.upperSwitchLever = swLever;
+    switchGroup.add(swLever);
+    hall.add(switchGroup);
     const uRight = new THREE.Mesh(new THREE.PlaneGeometry(5.0, uRoomWallH), wallMat);
     uRight.rotation.y = -Math.PI / 2;
     uRight.position.set(-1.2, topY + uRoomWallH * 0.5, 8.0);
@@ -3008,28 +3060,30 @@ export class NightForestWorld {
     const groundY = 0.92;
     const topY = 0.92 + 3.74;
 
-    // U-shaped First-Floor Gallery (only if Sneha is already high enough on the stairs/gallery)
-    if (currentFloorY >= 3.1) {
-      const onBackGallery = lx >= -19.0 && lx <= -14.4 && lz >= -5.5 && lz <= 5.5;
-      const onLeftWing = lx >= -14.6 && lx <= 2.0 && lz >= 3.3 && lz <= 5.5;
-      const onRightWing = lx >= -14.6 && lx <= 2.0 && lz >= -5.5 && lz <= -3.3;
-      const inUpperRoom = lx >= -12.2 && lx <= -1.2 && lz >= 5.3 && lz <= 10.5;
-      if (onBackGallery || onLeftWing || onRightWing || inUpperRoom) {
-        return topY;
-      }
-    }
-
-    // Curved staircase arc around (pivotX = -15.6, pivotZ = 1.4)
+    // Check curved staircase arc FIRST around (pivotX = -15.6, pivotZ = 1.4)
+    // so Sneha can both climb UP and walk back DOWN smoothly
     const dx = lx - -15.6;
     const dz = lz - 1.4;
     const dist = Math.hypot(dx, dz);
     const ang = Math.atan2(dz, dx);
 
-    if (dist >= 1.85 && dist <= 4.4 && ang >= -0.22 && ang <= Math.PI * 0.94) {
+    if (dist >= 1.85 && dist <= 4.4 && ang >= -0.22 && ang <= Math.PI * 0.88) {
       const t = Math.max(0, Math.min(1, ang / (Math.PI * 0.85)));
       const stairY = groundY + t * 3.74;
       if (Math.abs(stairY - currentFloorY) <= 1.35) {
         return stairY;
+      }
+    }
+
+    // U-shaped First-Floor Gallery (only if Sneha is already high enough on the stairs/gallery)
+    if (currentFloorY >= 3.1) {
+      const onBackGallery = lx >= -19.0 && lx <= -14.4 && lz >= -5.5 && lz <= 2.95;
+      const onCornerBridge = lx >= -14.8 && lx <= -13.8 && lz >= 2.0 && lz <= 3.5;
+      const onLeftWing = lx >= -14.6 && lx <= 2.0 && lz >= 3.3 && lz <= 5.5;
+      const onRightWing = lx >= -14.6 && lx <= 2.0 && lz >= -5.5 && lz <= -3.3;
+      const inUpperRoom = lx >= -12.2 && lx <= -1.2 && lz >= 5.3 && lz <= 10.5;
+      if (onBackGallery || onCornerBridge || onLeftWing || onRightWing || inUpperRoom) {
+        return topY;
       }
     }
 
@@ -3038,6 +3092,17 @@ export class NightForestWorld {
       return currentFloorY;
     }
     return groundY;
+  }
+
+  toggleUpperInnerLight() {
+    this.upperInnerLightOn = !this.upperInnerLightOn;
+    if (this.upperInnerLightOn) {
+      this.upperInnerLightTimer = 0;
+    }
+    if (this.upperSwitchLever) {
+      this.upperSwitchLever.rotation.z = this.upperInnerLightOn ? 0.38 : -0.38;
+    }
+    return this.upperInnerLightOn;
   }
 
   pushClockPendulum() {
@@ -3126,6 +3191,29 @@ export class NightForestWorld {
     }
     if (this.kitchenBulbMat) {
       this.kitchenBulbMat.emissiveIntensity = 0.35 * kFactor;
+    }
+
+    // Inner upper room hanging bulb: steady faint glow for 5s, then slow eerie flicker
+    if (this.upperInnerLight && this.upperInnerBulbMat) {
+      if (!this.upperInnerLightOn) {
+        this.upperInnerLight.intensity = 0;
+        this.upperInnerBulbMat.emissiveIntensity = 0;
+      } else {
+        this.upperInnerLightTimer += dt;
+        if (this.upperInnerLightTimer < 5.0) {
+          this.upperInnerLight.intensity = 0.36;
+          this.upperInnerBulbMat.emissiveIntensity = 0.28;
+        } else {
+          const sWave =
+            Math.sin(elapsedSec * 6.2 + 0.5) * 0.28 +
+            Math.sin(elapsedSec * 15.8 + 1.7) * 0.18;
+          const sDipTrigger = Math.sin(elapsedSec * 2.1 + 1.3) * Math.sin(elapsedSec * 4.7);
+          const sDip = sDipTrigger > 0.62 ? 0.08 : sDipTrigger > 0.35 ? 0.36 : 1.0;
+          const sFactor = Math.max(0.05, (0.85 + sWave) * sDip);
+          this.upperInnerLight.intensity = 0.36 * sFactor;
+          this.upperInnerBulbMat.emissiveIntensity = 0.28 * sFactor;
+        }
+      }
     }
 
     if (this.clockPendulum) {

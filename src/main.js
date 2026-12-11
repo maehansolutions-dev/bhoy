@@ -203,6 +203,17 @@ class HorrorGame {
         this.world.pushClockPendulum();
       }
     };
+
+    this.controls.onToggleSwitch = () => {
+      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.interiorFloorY < 3.5) return;
+      const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
+      const lx = this.playerPos.x - mansionBaseX;
+      const lz = this.playerPos.z - MANSION_Z;
+      if (Math.hypot(lx - -7.15, lz - 9.25) < 2.6) {
+        this.world.toggleUpperInnerLight();
+      }
+    };
   }
 
   async _init() {
@@ -587,6 +598,13 @@ class HorrorGame {
           this.hudObjective.textContent = 'What was that?! The chandelier just crashed!';
         } else if (this.clockChimeNoticeTimer > 0) {
           this.hudObjective.textContent = 'The Grandfather Clock is ringing...';
+        } else if (
+          this.interiorFloorY >= 3.5 &&
+          Math.hypot(this.playerPos.x - mansionBaseX - -7.15, this.playerPos.z - MANSION_Z - 9.25) < 2.6
+        ) {
+          this.hudObjective.textContent = this.world.upperInnerLightOn
+            ? 'Press Ctrl+1 to turn off the light switch'
+            : 'Press Ctrl+1 to flip the light switch';
         } else if (distToClock !== null && distToClock < 3.2 && this.interiorFloorY < 3.5) {
           this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
         } else {

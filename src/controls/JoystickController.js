@@ -25,6 +25,7 @@ export class JoystickController {
     this.onToggleLight = null;
     this.onOpenDoor = null;
     this.onInteract = null;
+    this.onToggleSwitch = null;
 
     this._bindEvents();
   }
@@ -38,6 +39,10 @@ export class JoystickController {
       if (e.ctrlKey && e.code === 'KeyB' && !e.repeat) {
         e.preventDefault();
         if (this.onOpenDoor) this.onOpenDoor();
+      }
+      if (e.ctrlKey && (e.code === 'Digit1' || e.code === 'Numpad1') && !e.repeat) {
+        e.preventDefault();
+        if (this.onToggleSwitch) this.onToggleSwitch();
       }
       if (e.code === 'KeyE' && !e.repeat && this.onInteract) {
         this.onInteract();
