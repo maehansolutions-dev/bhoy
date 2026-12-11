@@ -33,6 +33,16 @@ export class AudioManager {
     this.chandelierAudio.volume = 0.92;
     this.chandelierAudio.preload = 'auto';
 
+    this.clockChimeAudio = new Audio('/sounds/clocksound.mpeg');
+    this.clockChimeAudio.volume = 1.0;
+    this.clockChimeAudio.preload = 'auto';
+    this.clockChimeBuffer = null;
+
+    this.clockTickAudio = new Audio('/sounds/walltick.mp3');
+    this.clockTickAudio.loop = true;
+    this.clockTickAudio.volume = 0;
+    this.clockTickAudio.preload = 'auto';
+
     this.isInsideMansion = false;
 
     this.isStarted = false;
@@ -53,6 +63,16 @@ export class AudioManager {
     if (!this.isStarted) {
       this.isStarted = true;
       this.envAudio.play().catch(() => {});
+    }
+
+    if (this.ctx && !this.clockChimeBuffer) {
+      fetch('/sounds/clocksound.mpeg')
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
+        .then((decoded) => {
+          if (decoded) this.clockChimeBuffer = decoded;
+        })
+        .catch(() => {});
     }
   }
 
@@ -84,8 +104,11 @@ export class AudioManager {
     if (isInside) {
       this.envAudio.volume = 0.08;
       this.mansionAudio.play().catch(() => {});
+      this.clockTickAudio.play().catch(() => {});
     } else {
       this.mansionAudio.pause();
+      this.clockTickAudio.volume = 0;
+      this.clockTickAudio.pause();
       this.envAudio.volume = 0.55;
     }
   }
@@ -139,5 +162,53 @@ export class AudioManager {
   playChandelierCrash() {
     this.chandelierAudio.currentTime = 0;
     this.chandelierAudio.play().catch(() => {});
+  }
+
+  playClockChime() {
+    // Briefly duck mansion ambience & door creak so the grandfather clock ring stands out clearly
+    const prevMansionVol = this.mansionAudio.volume;
+    const prevDoorVol = this.doorAudio.volume;
+    this.mansionAudio.volume = 0.15;
+    this.doorAudio.volume = 0.35;
+
+    const restore = () => {
+      this.mansionAudio.volume = prevMansionVol;
+      this.doorAudio.volume = prevDoorVol;
+    };
+
+    if (this.ctx && this.clockChimeBuffer) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.clockChimeBuffer;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 1.85;
+      src.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.onended = restore;
+      src.start(0);
+      return;
+    }
+
+    this.clockChimeAudio.volume = 1.0;
+    this.clockChimeAudio.currentTime = 0;
+    this.clockChimeAudio.onended = restore;
+    this.clockChimeAudio.play().catch((err) => {
+      console.warn('Clock chime play failed:', err);
+      restore();
+    });
+  }
+
+  updateClockTick(isInside, distToClock, isGroundFloor = true) {
+    if (!isInside || !isGroundFloor || distToClock === null || distToClock > 2.6) {
+      this.clockTickAudio.volume = 0;
+      return;
+    }
+    if (this.clockTickAudio.paused) {
+      this.clockTickAudio.play().catch(() => {});
+    }
+    const proximity = Math.max(0, 1 - distToClock / 2.6);
+    this.clockTickAudio.volume = Math.min(0.85, 0.25 + proximity * 0.6);
   }
 }

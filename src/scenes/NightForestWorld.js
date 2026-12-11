@@ -1296,9 +1296,13 @@ export class NightForestWorld {
     // Segmented Right wall (z = -5.5) with doorway opening for Room 3 (x = -13.5)
     this._buildSegmentedWallX(hall, -5.5, backX, frontX, floorY, wallH, [-13.5], wallMat, 0);
 
-    // Segmented Left wall (z = +5.5, ends at x = 0.2 for Kitchen) with doorway openings for Room 1 (-5.5) & Room 2 (-9.5)
+    // Segmented Left wall (z = +5.5, ends at x = 0.2 for Kitchen):
+    // Lower level (floorY -> topY) has doorways for Room 1 (-5.5) & Room 2 (-9.5)
+    // Upper level (topY -> ceilingY) has doorway at -4.2 (the unlocked upper room)
     const kitchenStartX = 0.2;
-    this._buildSegmentedWallX(hall, 5.5, backX, kitchenStartX, floorY, wallH, [-9.5, -5.5], wallMat, Math.PI);
+    const upperStartY = floorY + 3.74;
+    this._buildSegmentedWallX(hall, 5.5, backX, kitchenStartX, floorY, 3.74, [-9.5, -5.5], wallMat, Math.PI);
+    this._buildSegmentedWallX(hall, 5.5, backX, kitchenStartX, upperStartY, ceilingY - upperStartY, [-4.2], wallMat, Math.PI);
 
     // 4 Interactive Room Doors along the ground-floor corridor (all openable by Ctrl+B)
     const door1Obj = this._createClosedRoomDoor('Room 1');
@@ -1508,12 +1512,17 @@ export class NightForestWorld {
       hall.add(sg);
     };
 
-    // Back upper gallery wall: 2 doors + central palace painting + sconces
+    // Back upper gallery wall: 2 locked doors + central palace painting + sconces
     for (const dz of [1.85, -3.35]) {
       const uDoor = this._createClosedRoomDoor('Upper');
       uDoor.group.position.set(-18.95, topY, dz);
       uDoor.group.rotation.y = Math.PI / 2;
       hall.add(uDoor.group);
+      this._registerRoomDoor(`upper_back_${dz}`, uDoor.leafPivot, -18.95, dz, -1.6, {
+        localY: topY,
+        locked: true,
+        isUpper: true,
+      });
     }
     const upperTexLoader = new THREE.TextureLoader();
     const upperBackArt = new THREE.Group();
@@ -1532,6 +1541,7 @@ export class NightForestWorld {
     addUpperSconce(-18.9, 0.6, Math.PI / 2);
 
     // Left & Right upper gallery walls: doors, frames & sconces
+    // All upper doors are locked except the one above the kitchen (side === 1, dx === -4.2)
     for (const side of [-1, 1]) {
       const wz = side * 5.45;
       const rot = side === 1 ? Math.PI : 0;
@@ -1540,10 +1550,111 @@ export class NightForestWorld {
         uDoor.group.position.set(dx, topY, wz);
         uDoor.group.rotation.y = rot;
         hall.add(uDoor.group);
+        const isChandelierDoor = side === 1 && dx === -4.2;
+        this._registerRoomDoor(`upper_${side}_${dx}`, uDoor.leafPivot, dx, wz, isChandelierDoor ? 1.6 : -1.6, {
+          localY: topY,
+          locked: !isChandelierDoor,
+          isUpper: true,
+        });
       }
       addUpperSconce(-7.3, side * 5.42, rot);
       addUpperSconce(-1.2, side * 5.42, rot);
     }
+
+    // Spooky Upper Room behind the unlocked door at (-4.2, topY, 5.45)
+    const uRoomFloorMat = new THREE.MeshStandardMaterial({ color: 0x22160f, roughness: 0.88 });
+    const uRoomCeilY = topY + 3.8;
+    const uRoomWallH = uRoomCeilY - topY;
+    const uFloor = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 5.0), uRoomFloorMat);
+    uFloor.rotation.x = -Math.PI / 2;
+    uFloor.position.set(-4.2, topY, 8.0);
+    hall.add(uFloor);
+    const uCeil = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 5.0), galWoodMat);
+    uCeil.rotation.x = Math.PI / 2;
+    uCeil.position.set(-4.2, uRoomCeilY, 8.0);
+    hall.add(uCeil);
+    const uBack = new THREE.Mesh(new THREE.PlaneGeometry(6.0, uRoomWallH), wallMat);
+    uBack.rotation.y = Math.PI;
+    uBack.position.set(-4.2, topY + uRoomWallH * 0.5, 10.5);
+    hall.add(uBack);
+    // Right-hand wall (x = -7.2) segmented with a Ctrl+B doorway at z = 8.0
+    const doorHalfZ = 0.8;
+    const uDoorH = 3.2;
+    const uLeftSeg1 = new THREE.Mesh(new THREE.PlaneGeometry(7.2 - 5.5, uRoomWallH), wallMat);
+    uLeftSeg1.rotation.y = Math.PI / 2;
+    uLeftSeg1.position.set(-7.2, topY + uRoomWallH * 0.5, 6.35);
+    hall.add(uLeftSeg1);
+    const uLeftSeg2 = new THREE.Mesh(new THREE.PlaneGeometry(10.5 - 8.8, uRoomWallH), wallMat);
+    uLeftSeg2.rotation.y = Math.PI / 2;
+    uLeftSeg2.position.set(-7.2, topY + uRoomWallH * 0.5, 9.65);
+    hall.add(uLeftSeg2);
+    const uLeftHead = new THREE.Mesh(new THREE.PlaneGeometry(doorHalfZ * 2, uRoomWallH - uDoorH), wallMat);
+    uLeftHead.rotation.y = Math.PI / 2;
+    uLeftHead.position.set(-7.2, topY + uDoorH + (uRoomWallH - uDoorH) * 0.5, 8.0);
+    hall.add(uLeftHead);
+
+    const uInnerDoor = this._createClosedRoomDoor('Upper Inner');
+    uInnerDoor.group.position.set(-7.16, topY, 8.0);
+    uInnerDoor.group.rotation.y = Math.PI / 2;
+    hall.add(uInnerDoor.group);
+    this._registerRoomDoor('upper_inner_right', uInnerDoor.leafPivot, -7.16, 8.0, -1.6, {
+      localY: topY,
+      locked: false,
+      isUpper: true,
+    });
+
+    // Adjoining Upper Chamber behind the right-wall door (x: -12.2 to -7.2, z: 5.5 to 10.5)
+    const uAdjFloor = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 5.0), uRoomFloorMat);
+    uAdjFloor.rotation.x = -Math.PI / 2;
+    uAdjFloor.position.set(-9.7, topY, 8.0);
+    hall.add(uAdjFloor);
+    const uAdjCeil = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 5.0), galWoodMat);
+    uAdjCeil.rotation.x = Math.PI / 2;
+    uAdjCeil.position.set(-9.7, uRoomCeilY, 8.0);
+    hall.add(uAdjCeil);
+    const uAdjBack = new THREE.Mesh(new THREE.PlaneGeometry(5.0, uRoomWallH), wallMat);
+    uAdjBack.rotation.y = Math.PI;
+    uAdjBack.position.set(-9.7, topY + uRoomWallH * 0.5, 10.5);
+    hall.add(uAdjBack);
+    const uAdjFront = new THREE.Mesh(new THREE.PlaneGeometry(5.0, uRoomWallH), wallMat);
+    uAdjFront.position.set(-9.7, topY + uRoomWallH * 0.5, 5.52);
+    hall.add(uAdjFront);
+    const uAdjOuter = new THREE.Mesh(new THREE.PlaneGeometry(5.0, uRoomWallH), wallMat);
+    uAdjOuter.rotation.y = Math.PI / 2;
+    uAdjOuter.position.set(-12.2, topY + uRoomWallH * 0.5, 8.0);
+    hall.add(uAdjOuter);
+    const uAdjSeg1 = new THREE.Mesh(new THREE.PlaneGeometry(7.2 - 5.5, uRoomWallH), wallMat);
+    uAdjSeg1.rotation.y = -Math.PI / 2;
+    uAdjSeg1.position.set(-7.22, topY + uRoomWallH * 0.5, 6.35);
+    hall.add(uAdjSeg1);
+    const uAdjSeg2 = new THREE.Mesh(new THREE.PlaneGeometry(10.5 - 8.8, uRoomWallH), wallMat);
+    uAdjSeg2.rotation.y = -Math.PI / 2;
+    uAdjSeg2.position.set(-7.22, topY + uRoomWallH * 0.5, 9.65);
+    hall.add(uAdjSeg2);
+    const uAdjChest = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.65), galTrimMat);
+    uAdjChest.position.set(-11.4, topY + 0.36, 9.5);
+    hall.add(uAdjChest);
+    const uAdjLight = new THREE.PointLight(0x6d7fa3, 0.25, 7.5, 1.9);
+    uAdjLight.position.set(-9.7, uRoomCeilY - 0.5, 8.0);
+    hall.add(uAdjLight);
+    const uRight = new THREE.Mesh(new THREE.PlaneGeometry(5.0, uRoomWallH), wallMat);
+    uRight.rotation.y = -Math.PI / 2;
+    uRight.position.set(-1.2, topY + uRoomWallH * 0.5, 8.0);
+    hall.add(uRight);
+    const uFront = new THREE.Mesh(new THREE.PlaneGeometry(6.0, uRoomWallH), wallMat);
+    uFront.position.set(-4.2, topY + uRoomWallH * 0.5, 5.52);
+    // Keep front interior wall segmented around the doorway at x = -4.2
+    uFront.visible = false;
+    this._buildSegmentedWallX(hall, 5.52, -7.2, -1.2, topY, uRoomWallH, [-4.2], wallMat, 0);
+    const uWardrobe = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.35, 0.72), galTrimMat);
+    uWardrobe.position.set(-6.1, topY + 1.175, 9.8);
+    hall.add(uWardrobe);
+    const uTable = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.75), galWoodMat);
+    uTable.position.set(-2.4, topY + 0.4, 9.6);
+    hall.add(uTable);
+    const uLight = new THREE.PointLight(0x7d92b8, 0.35, 9, 1.8);
+    uLight.position.set(-4.2, uRoomCeilY - 0.5, 8.0);
+    hall.add(uLight);
 
     hall.add(stairGroup);
 
@@ -1898,12 +2009,15 @@ export class NightForestWorld {
     }
   }
 
-  _registerRoomDoor(id, pivot, localX, localZ, openAngle) {
+  _registerRoomDoor(id, pivot, localX, localZ, openAngle, opts = {}) {
     this.interactiveDoors.push({
       id,
       pivot,
       localX,
       localZ,
+      localY: opts.localY ?? 0.92,
+      locked: Boolean(opts.locked),
+      isUpper: Boolean(opts.isUpper),
       openAngle,
       opened: false,
       opening: false,
@@ -1913,7 +2027,7 @@ export class NightForestWorld {
   }
 
   _buildSideRooms(hall, floorY, ceilingY, wallMat, woodMat, glassMat, brassMat) {
-    const roomCeilY = floorY + 4.2;
+    const roomCeilY = floorY + 3.65;
     const roomWallH = roomCeilY - floorY;
     const roomFloorMat = new THREE.MeshStandardMaterial({ color: 0x261a12, roughness: 0.86 });
 
@@ -2899,7 +3013,8 @@ export class NightForestWorld {
       const onBackGallery = lx >= -19.0 && lx <= -14.4 && lz >= -5.5 && lz <= 5.5;
       const onLeftWing = lx >= -14.6 && lx <= 2.0 && lz >= 3.3 && lz <= 5.5;
       const onRightWing = lx >= -14.6 && lx <= 2.0 && lz >= -5.5 && lz <= -3.3;
-      if (onBackGallery || onLeftWing || onRightWing) {
+      const inUpperRoom = lx >= -12.2 && lx <= -1.2 && lz >= 5.3 && lz <= 10.5;
+      if (onBackGallery || onLeftWing || onRightWing || inUpperRoom) {
         return topY;
       }
     }
@@ -3030,7 +3145,7 @@ export class NightForestWorld {
     }
   }
 
-  getNearestClosedDoor(worldX, worldZ) {
+  getNearestClosedDoor(worldX, worldZ, floorY = 0.92) {
     const lx = worldX - this.buildingGroup.position.x;
     const lz = worldZ - this.buildingGroup.position.z;
 
@@ -3038,6 +3153,7 @@ export class NightForestWorld {
     let bestDist = 2.6;
     for (const d of this.interactiveDoors) {
       if (d.opened || d.opening) continue;
+      if (Math.abs((d.localY ?? 0.92) - floorY) > 1.5) continue;
       const dist = Math.hypot(lx - d.localX, lz - d.localZ);
       if (dist < bestDist) {
         bestDist = dist;
@@ -3053,7 +3169,7 @@ export class NightForestWorld {
   }
 
   openRoomDoor(doorEntry) {
-    if (!doorEntry || doorEntry.opened || doorEntry.opening) return false;
+    if (!doorEntry || doorEntry.locked || doorEntry.opened || doorEntry.opening) return false;
     doorEntry.opened = true;
     doorEntry.opening = true;
     doorEntry.animElapsed = 0;

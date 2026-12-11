@@ -103,6 +103,9 @@ class HorrorGame {
     this.flashlightOn = true;
     this.interiorFloorY = 0.92;
     this.chandelierTriggered = false;
+    this.openedRoomCount = 0;
+    this.clockChimeTriggered = false;
+    this.clockChimeNoticeTimer = 0;
 
     this.lastTime = performance.now();
 
@@ -166,10 +169,27 @@ class HorrorGame {
       }
 
       // 2. Check nearest closed room door inside the manor
-      const roomDoor = this.world.getNearestClosedDoor(this.playerPos.x, this.playerPos.z);
+      const roomDoor = this.world.getNearestClosedDoor(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (roomDoor && roomDoor.locked) {
+        this.hudObjective.textContent = 'This door is locked.';
+        return;
+      }
       if (roomDoor && this.world.openRoomDoor(roomDoor)) {
         this.audio.playDoorCreak();
         this.openDoorBtn.classList.add('hidden');
+        if (!roomDoor.isUpper) {
+          this.openedRoomCount += 1;
+          if (this.openedRoomCount === 2 && !this.clockChimeTriggered) {
+            this.clockChimeTriggered = true;
+            this.clockChimeNoticeTimer = 6.0;
+            this.audio.playClockChime();
+            this.world.pushClockPendulum();
+          }
+        }
       }
     };
 
@@ -434,10 +454,17 @@ class HorrorGame {
       const lx = this.playerPos.x - mansionBaseX;
       const lz = this.playerPos.z - MANSION_Z;
       if (this.interiorFloorY >= 3.5) {
-        // First-Floor U-shaped Wrap-Around Gallery bounds (stay inside railings)
-        const inWing = Math.abs(lz) >= 3.45;
-        minX = mansionBaseX - 18.4;
-        maxX = inWing ? mansionBaseX + 1.6 : mansionBaseX - 14.8;
+        // First-Floor U-shaped Wrap-Around Gallery bounds (stay inside railings) & open upper room
+        if (lz > 5.2) {
+          const inAdjoining = lx < -7.2;
+          const nearInnerDoor = this.world.isRoomOpen('upper_inner_right') && lz > 7.1 && lz < 8.9;
+          minX = inAdjoining || nearInnerDoor ? mansionBaseX - 11.7 : mansionBaseX - 6.8;
+          maxX = inAdjoining && !nearInnerDoor ? mansionBaseX - 7.6 : mansionBaseX - 1.6;
+        } else {
+          const inWing = Math.abs(lz) >= 3.45;
+          minX = mansionBaseX - 18.4;
+          maxX = inWing ? mansionBaseX + 1.6 : mansionBaseX - 14.8;
+        }
       } else if (lz > 5.2 && lx > 0) {
         // Inside Colonial Kitchen
         minX = mansionBaseX + 0.6;
@@ -471,10 +498,15 @@ class HorrorGame {
       const lx = this.playerPos.x - mansionBaseX;
       if (this.interiorFloorY >= 3.5) {
         let minZ = MANSION_Z - 5.0;
-        let maxZ = MANSION_Z + 5.0;
+        const nearUpperDoor = this.world.isRoomOpen('upper_1_-4.2') && lx > -5.1 && lx < -3.3;
+        const inUpperRoom = this.playerPos.z > MANSION_Z + 5.2;
+        let maxZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 10.0 : MANSION_Z + 5.0;
         if (lx > -14.6) {
           if (this.playerPos.z >= MANSION_Z) {
-            minZ = MANSION_Z + 3.65;
+            minZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 3.65 : MANSION_Z + 3.65;
+            if (inUpperRoom && !nearUpperDoor) {
+              minZ = MANSION_Z + 5.65;
+            }
           } else {
             maxZ = MANSION_Z - 3.65;
           }
@@ -529,15 +561,33 @@ class HorrorGame {
       }
 
       const clockPos = this.world.getClockWorldPosition();
-      const nearestRoomDoor = this.world.getNearestClosedDoor(this.playerPos.x, this.playerPos.z);
-      if (nearestRoomDoor) {
+      const distToClock = clockPos
+        ? Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z)
+        : null;
+      this.audio.updateClockTick(insideManor, distToClock, this.interiorFloorY < 3.5);
+
+      if (this.clockChimeNoticeTimer > 0) {
+        this.clockChimeNoticeTimer = Math.max(0, this.clockChimeNoticeTimer - dt);
+      }
+
+      const nearestRoomDoor = this.world.getNearestClosedDoor(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (nearestRoomDoor && nearestRoomDoor.locked) {
+        this.openDoorBtn.classList.add('hidden');
+        this.hudObjective.textContent = 'This door is locked.';
+      } else if (nearestRoomDoor) {
         this.openDoorBtn.classList.remove('hidden');
         this.hudObjective.textContent = 'Press Ctrl+B (or click Open Door) to open this room';
       } else {
         this.openDoorBtn.classList.add('hidden');
         if (this.world.chandFalling) {
           this.hudObjective.textContent = 'What was that?! The chandelier just crashed!';
-        } else if (clockPos && Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z) < 3.2) {
+        } else if (this.clockChimeNoticeTimer > 0) {
+          this.hudObjective.textContent = 'The Grandfather Clock is ringing...';
+        } else if (distToClock !== null && distToClock < 3.2 && this.interiorFloorY < 3.5) {
           this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
         } else {
           this.hudObjective.textContent = 'Explore the ground floor, kitchen, rooms, and 1st-floor gallery';
