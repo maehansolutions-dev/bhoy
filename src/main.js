@@ -53,7 +53,11 @@ class HorrorGame {
     this.scooterCockpit = document.getElementById('scooter-cockpit');
     this.dashNeedle = document.getElementById('dash-needle');
     this.dashOdo = document.getElementById('dash-odo');
-    this.rightHandOver = document.getElementById('hand-right-group');
+    this.accelPedal = document.getElementById('accel-pedal');
+    this.throttleGrip = document.getElementById('throttle-grip');
+    this.joystickZone = document.getElementById('joystick-zone');
+    this.pedalHeld = false;
+    this.gripHeld = false;
 
     // Three.js core
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
@@ -135,9 +139,7 @@ class HorrorGame {
 
     const toggleLight = () => {
       if (this.state === STATE.DRIVING) {
-        this.headlightOn = !this.headlightOn;
-        this.world.setHeadlightEnabled(this.headlightOn);
-        this.headlightBtn.textContent = `LIGHT [F]: ${this.headlightOn ? 'ON' : 'OFF'}`;
+        return;
       } else if (this.state === STATE.ON_FOOT) {
         this.flashlightOn = !this.flashlightOn;
         this.world.setFlashlightEnabled(this.flashlightOn);
@@ -145,6 +147,26 @@ class HorrorGame {
         this.headlightBtn.textContent = `LIGHT [F]: ${this.flashlightOn ? 'ON' : 'OFF'}`;
       }
     };
+
+    if (this.accelPedal) {
+      this.accelPedal.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.pedalHeld = true;
+      });
+    }
+    if (this.throttleGrip) {
+      this.throttleGrip.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.gripHeld = true;
+      });
+    }
+    const releaseAccel = () => {
+      this.pedalHeld = false;
+      this.gripHeld = false;
+    };
+    window.addEventListener('pointerup', releaseAccel);
+    window.addEventListener('pointercancel', releaseAccel);
+    window.addEventListener('blur', releaseAccel);
 
     this.controls.onToggleLight = toggleLight;
     this.headlightBtn.addEventListener('click', toggleLight);
@@ -263,23 +285,27 @@ class HorrorGame {
   _enterDrivingPhase() {
     this.state = STATE.DRIVING;
     this.scooterPos.set(getRoadCenterX(0), 0, 0);
-    this.scooterSpeed = 12;
+    this.scooterSpeed = 10 / 3.6; // Starts at 10 km/h
     this.scooterSteerOffset = 0;
     this.lookYawOffset = 0;
     this.lookPitchOffset = 0;
+    this.pedalHeld = false;
+    this.gripHeld = false;
 
     this.hud.classList.remove('hidden');
     this.rideTelemetry.classList.remove('hidden');
     this.footTelemetry.classList.add('hidden');
     this.runHoldBtn.classList.add('hidden');
+    this.headlightBtn.classList.add('hidden');
+    if (this.joystickZone) this.joystickZone.classList.add('hidden');
+    if (this.accelPedal) this.accelPedal.classList.remove('hidden');
     this.scooterCockpit.classList.remove('hidden');
 
     this.hudPhaseLabel.textContent = 'Riding Vespa to Plot No 6';
-    this.hudObjective.textContent = 'Follow the forest road to Plot No 6, Mirzapur (~2 min ride)';
-    this.joystickLabel.textContent = 'JOYSTICK: STEER / THROTTLE';
-    this.controlsHint.textContent = 'W/S or Joystick: Speed • A/D: Steer • Mouse: Look • F: Headlight';
+    this.hudObjective.textContent = 'Hold the Accelerator Pedal (or W / ↑) to ride faster to Plot No 6';
+    this.controlsHint.textContent = 'Hold ACCEL Pedal / Right Grip / W / ↑: Accelerate • S / ↓: Slow';
 
-    this.world.setHeadlightEnabled(this.headlightOn);
+    this.world.setHeadlightEnabled(true);
     this.world.setFlashlightEnabled(false);
     if (this.world.scooterMesh) this.world.scooterMesh.visible = false;
     this.audio.startScooterEngine();
@@ -289,6 +315,9 @@ class HorrorGame {
     this.state = STATE.CUTSCENE;
     this.hud.classList.add('hidden');
     this.scooterCockpit.classList.add('hidden');
+    if (this.accelPedal) this.accelPedal.classList.add('hidden');
+    this.pedalHeld = false;
+    this.gripHeld = false;
     this.audio.stopScooterEngine();
     this.audio.playArrivalSting();
 
@@ -328,6 +357,9 @@ class HorrorGame {
     this.rideTelemetry.classList.add('hidden');
     this.footTelemetry.classList.remove('hidden');
     this.runHoldBtn.classList.remove('hidden');
+    this.headlightBtn.classList.remove('hidden');
+    if (this.joystickZone) this.joystickZone.classList.remove('hidden');
+    if (this.accelPedal) this.accelPedal.classList.add('hidden');
     this.scooterCockpit.classList.add('hidden');
 
     this.hudPhaseLabel.textContent = 'On Foot — Village Lane to Plot No 6';
@@ -340,27 +372,34 @@ class HorrorGame {
     const input = this.controls.getMovement();
     const look = this.controls.consumeLookDelta();
 
-    // Cruise target is ~20 m/s so 2400m takes ~120s (2 minutes)
+    // Speed-only controls: starts at 10 km/h, pedal/W/Up accelerates, release coasts back to 10 km/h
     const nearGateZone = this.scooterPos.z <= MANSION_Z + 28;
-    let targetSpeed = 20 + input.moveY * 10;
-    if (nearGateZone && input.moveY < -0.15) {
-      targetSpeed = 0; // Allow full brake to stop in front of the gate
+    const accelActive = this.pedalHeld || this.gripHeld || input.moveY > 0.15;
+    if (this.accelPedal) {
+      this.accelPedal.classList.toggle('pressed', accelActive);
     }
-    const minSpeed = nearGateZone ? 0 : 6;
-    const clampedTarget = Math.max(minSpeed, Math.min(30, targetSpeed));
-    this.scooterSpeed += (clampedTarget - this.scooterSpeed) * Math.min(1, dt * (nearGateZone && targetSpeed === 0 ? 4.5 : 2.5));
+
+    const baseSpeedMs = 10 / 3.6;
+    const maxSpeedMs = 160 / 3.6;
+    if (nearGateZone && input.moveY < -0.15) {
+      this.scooterSpeed = Math.max(0, this.scooterSpeed - (45 / 3.6) * dt);
+    } else if (accelActive) {
+      this.scooterSpeed = Math.min(maxSpeedMs, this.scooterSpeed + (34 / 3.6) * dt);
+    } else {
+      const decelMs = (22 / 3.6) * dt;
+      if (this.scooterSpeed > baseSpeedMs) {
+        this.scooterSpeed = Math.max(baseSpeedMs, this.scooterSpeed - decelMs);
+      } else {
+        this.scooterSpeed = Math.min(baseSpeedMs, this.scooterSpeed + decelMs);
+      }
+    }
 
     if (this.scooterPos.z <= GATE_Z + 45 && this.scooterPos.z > MANSION_Z + 12) {
-      this.hudObjective.textContent = 'Plot No 6 is on your left — Slow down & stop in front of the gate';
+      this.hudObjective.textContent = 'Plot No 6 is on your left — Hold S / ↓ to stop in front of the gate';
     }
 
-    // Lateral steering relative to road center
-    this.scooterSteerOffset += input.moveX * 6.2 * dt;
-    // Gentle self-centering if off shoulder
-    if (Math.abs(this.scooterSteerOffset) > 3.2) {
-      this.scooterSteerOffset *= 1 - Math.min(1, dt * 2.2);
-    }
-    this.scooterSteerOffset = Math.max(-3.6, Math.min(3.6, this.scooterSteerOffset));
+    // Automatic road-following (no lateral steering controls)
+    this.scooterSteerOffset = 0;
 
     // Advance along -Z
     const prevZ = this.scooterPos.z;
@@ -369,18 +408,17 @@ class HorrorGame {
     const prevRoadX = getRoadCenterX(prevZ);
     const roadSlopeX = (roadX - prevRoadX) / Math.min(-0.001, this.scooterPos.z - prevZ);
 
-    this.scooterPos.x = roadX + this.scooterSteerOffset;
-    const targetYaw = Math.atan(roadSlopeX) - input.moveX * 0.14;
+    this.scooterPos.x = roadX;
+    const targetYaw = Math.atan(roadSlopeX);
     this.scooterYaw += (targetYaw - this.scooterYaw) * Math.min(1, dt * 6);
 
     // Position scooter in world
     this.world.scooterGroup.position.copy(this.scooterPos);
-    this.world.scooterGroup.rotation.set(0, this.scooterYaw, -input.moveX * 0.09);
+    this.world.scooterGroup.rotation.set(0, this.scooterYaw, 0);
 
     // First-person eye view on the Vespa
     this.lookYawOffset = Math.max(-1.0, Math.min(1.0, this.lookYawOffset - look.x * 0.0022));
     this.lookPitchOffset = Math.max(-0.45, Math.min(0.45, this.lookPitchOffset - look.y * 0.0022));
-    // Gently recenter glance when not actively moving mouse
     this.lookYawOffset *= 1 - Math.min(1, dt * 0.6);
 
     const vib = Math.sin(performance.now() * 0.045) * 0.006 * (this.scooterSpeed / 20);
@@ -391,38 +429,33 @@ class HorrorGame {
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.scooterYaw + this.lookYawOffset;
     this.camera.rotation.x = -0.05 + this.lookPitchOffset;
-    this.camera.rotation.z = -input.moveX * 0.05;
+    this.camera.rotation.z = 0;
 
     // Audio & HUD telemetry
-    this.audio.updateScooterEngine(this.scooterSpeed / 22);
+    const speedKmh = Math.round(this.scooterSpeed * 3.6);
+    this.audio.updateScooterEngine(speedKmh);
     const remaining = Math.max(0, Math.round(this.scooterPos.z - MANSION_Z));
     const etaSec = Math.ceil(remaining / Math.max(1, this.scooterSpeed));
     const mins = String(Math.floor(etaSec / 60)).padStart(2, '0');
     const secs = String(etaSec % 60).padStart(2, '0');
 
-    const speedKmh = Math.round(this.scooterSpeed * 3.6);
     this.hudSpeed.textContent = String(speedKmh);
     this.hudDist.textContent = String(remaining);
     this.hudEta.textContent = `${mins}:${secs}`;
 
     // Animate scooter dashboard, speedometer needle & live odometer
     if (this.scooterCockpit) {
-      const steerTilt = -input.moveX * 4.5;
       const bumpY = vib * 260;
-      const accelShift = input.moveY * 3;
-      this.scooterCockpit.style.transform = `translateX(-50%) rotate(${steerTilt}deg) translateY(${bumpY + accelShift}px)`;
-    }
-    if (this.rightHandOver) {
-      const throttleTwist = -input.moveY * 2.5;
-      this.rightHandOver.style.transform = `rotate(${throttleTwist}deg)`;
+      const accelShift = accelActive ? 3 : 0;
+      this.scooterCockpit.style.transform = `translateX(-50%) translateY(${bumpY + accelShift}px)`;
     }
     if (this.dashNeedle) {
-      const needleDeg = -125 + Math.min(1, speedKmh / 160) * 250;
-      this.dashNeedle.style.transform = `translate(-50%, -92%) rotate(${needleDeg}deg)`;
+      const needleDeg = 160 + (Math.min(160, Math.max(0, speedKmh)) / 160) * 220;
+      this.dashNeedle.style.transform = `rotate(${needleDeg}deg)`;
     }
     if (this.dashOdo) {
       const riddenKm = Math.max(0, -this.scooterPos.z) / 1000;
-      this.dashOdo.textContent = `${(12567 + riddenKm).toFixed(1)} km`;
+      this.dashOdo.textContent = String(Math.floor(12567 + riddenKm)).padStart(6, '0');
     }
 
     const inFrontOfGate = this.scooterPos.z <= MANSION_Z + 10 && this.scooterPos.z >= MANSION_Z - 10;

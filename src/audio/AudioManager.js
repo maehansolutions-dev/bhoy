@@ -77,16 +77,17 @@ export class AudioManager {
   }
 
   startScooterEngine() {
-    this.bikeAudio.volume = 0.28;
-    this.bikeAudio.playbackRate = 0.85;
+    this.bikeAudio.volume = 0.16;
+    this.bikeAudio.playbackRate = 0.65;
     this.bikeAudio.play().catch(() => {});
   }
 
-  updateScooterEngine(speedRatio) {
+  updateScooterEngine(speedKmh) {
     if (this.bikeAudio.paused) return;
-    const clamped = Math.max(0, Math.min(1.2, speedRatio));
-    this.bikeAudio.volume = 0.18 + clamped * 0.42;
-    this.bikeAudio.playbackRate = 0.78 + clamped * 0.58;
+    // Smooth low-to-high volume & pitch ramp starting from 10 km/h
+    const ratio = Math.max(0, Math.min(1, (speedKmh - 10) / 110));
+    this.bikeAudio.volume = 0.16 + ratio * 0.66;
+    this.bikeAudio.playbackRate = 0.65 + ratio * 1.15;
   }
 
   stopScooterEngine() {
