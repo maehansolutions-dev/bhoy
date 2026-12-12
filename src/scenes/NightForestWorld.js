@@ -50,6 +50,9 @@ export class NightForestWorld {
     this.pujaBellVel = 0;
     this.pujaDrawers = [];
     this.shelfInstances = [];
+    this.collectibleArtifacts = [];
+    this.manuscriptPickups = [];
+    this.hideSpots = [];
     this.studyCupboardOpen = false;
     this.studyCupboardProgress = 0;
     this.studyLeftDoorPivot = null;
@@ -2052,6 +2055,31 @@ export class NightForestWorld {
     this.chandBrokenGroup = debris;
     hall.add(debris);
 
+    // Main Hall Corner Hideable Almirah (to the left of the 3-drawer shelf near the front-right corner)
+    this.hideSpots = [];
+    const hallAlmirah = this._createHideableAlmirah();
+    hallAlmirah.group.position.set(2.85, floorY, -5.02);
+    hallAlmirah.group.rotation.y = 0;
+    hall.add(hallAlmirah.group);
+    this.hideSpots.push({
+      id: 'almirah_hall',
+      type: 'almirah',
+      label: 'the almirah',
+      localX: 2.85,
+      localY: floorY,
+      localZ: -4.6,
+      insideX: 2.85,
+      insideZ: -4.98,
+      insideEyeY: floorY + 1.65,
+      insideYaw: Math.PI,
+      exitX: 2.85,
+      exitZ: -3.75,
+      leftDoorPivot: hallAlmirah.leftDoorPivot,
+      rightDoorPivot: hallAlmirah.rightDoorPivot,
+      doorTarget: 0,
+      doorProgress: 0,
+    });
+
     // Grand Mahogany Grandfather Clock placed beside the front entrance door
     const clock = this._createGrandfatherClock();
     clock.position.set(frontX - 0.45, floorY, doorMinZ - 1.15);
@@ -2361,10 +2389,20 @@ export class NightForestWorld {
       opacity: 0.88,
     });
 
-    // Bed frame & turned corner posts with brass finials
-    const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.36, 2.55), woodMat);
-    bedFrame.position.y = 0.24;
+    // Bed frame & turned corner posts with brass finials (raised on legs so player can hide underneath)
+    const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.14, 2.55), woodMat);
+    bedFrame.position.y = 0.42;
     bedGroup.add(bedFrame);
+    for (const [lx, lz] of [
+      [-0.78, 1.18],
+      [0.78, 1.18],
+      [-0.78, -1.18],
+      [0.78, -1.18],
+    ]) {
+      const bLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.36, 8), woodMat);
+      bLeg.position.set(lx, 0.18, lz);
+      bedGroup.add(bLeg);
+    }
 
     for (const [px, pz, ph] of [
       [-0.82, 1.24, 1.95],
@@ -2454,64 +2492,44 @@ export class NightForestWorld {
       bedGroup.add(drape);
     }
     hall.add(bedGroup);
+    this.hideSpots.push({
+      id: 'bed_room1',
+      type: 'bed',
+      label: 'the bed',
+      localX: -5.3,
+      localY: floorY,
+      localZ: 9.2,
+      insideX: -4.45,
+      insideZ: 9.75,
+      insideEyeY: floorY + 0.24,
+      insideYaw: Math.PI / 2,
+      exitX: -5.75,
+      exitZ: 8.75,
+    });
 
-    // Wider, Elegant Colonial Bookcase in the left corner (-6.65, 10.62)
-    const shelfGroup = new THREE.Group();
-    shelfGroup.position.set(-6.6, floorY, 10.62);
-    const bookcaseMat = new THREE.MeshStandardMaterial({ color: 0x3b281c, roughness: 0.78 });
-    const trimCaseMat = new THREE.MeshStandardMaterial({ color: 0x241710, roughness: 0.82 });
-
-    // Plinth base, back panel, side pilasters & stepped crown cornice
-    const sPlinth = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.14, 0.5), trimCaseMat);
-    sPlinth.position.y = 0.07;
-    shelfGroup.add(sPlinth);
-
-    const sBack = new THREE.Mesh(new THREE.BoxGeometry(1.66, 2.25, 0.06), trimCaseMat);
-    sBack.position.set(0, 1.24, 0.21);
-    shelfGroup.add(sBack);
-
-    for (const sx of [-0.8, 0.8]) {
-      const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.25, 0.46), bookcaseMat);
-      sidePanel.position.set(sx, 1.24, 0);
-      shelfGroup.add(sidePanel);
-    }
-
-    const sCrown = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.12, 0.54), trimCaseMat);
-    sCrown.position.y = 2.4;
-    shelfGroup.add(sCrown);
-
-    // 4 horizontal shelves + packed leaning & upright books
-    const bookColors = [0x5c1d1d, 0x1d3b2a, 0x2c2440, 0x705424, 0x3f291c, 0x263f4a];
-    for (const sy of [0.18, 0.72, 1.26, 1.8]) {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.045, 0.44), bookcaseMat);
-      plank.position.set(0, sy, 0);
-      shelfGroup.add(plank);
-
-      for (let bx = -0.68; bx <= 0.68; bx += 0.095) {
-        if (Math.random() > 0.14) {
-          const bh = 0.26 + Math.random() * 0.14;
-          const book = new THREE.Mesh(
-            new THREE.BoxGeometry(0.068, bh, 0.28),
-            new THREE.MeshStandardMaterial({
-              color: bookColors[Math.floor(Math.random() * bookColors.length)],
-              roughness: 0.88,
-            })
-          );
-          book.position.set(bx, sy + 0.02 + bh * 0.5, -0.04);
-          if (Math.random() > 0.82) book.rotation.z = (Math.random() - 0.5) * 0.28;
-          shelfGroup.add(book);
-        }
-      }
-    }
-
-    // Vintage trinket lamp/jar on top of the elegant bookcase
-    const topVase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.11, 0.42, 12),
-      new THREE.MeshStandardMaterial({ color: 0x3b2248, roughness: 0.35 })
-    );
-    topVase.position.set(0.38, 2.66, -0.04);
-    shelfGroup.add(topVase);
-    hall.add(shelfGroup);
+    // Room 1 Hideable Almirah replacing the corner bookcase (-6.78, floorY, 10.68)
+    const r1Almirah = this._createHideableAlmirah();
+    r1Almirah.group.position.set(-6.78, floorY, 10.68);
+    r1Almirah.group.rotation.y = Math.PI;
+    hall.add(r1Almirah.group);
+    this.hideSpots.push({
+      id: 'almirah_room1',
+      type: 'almirah',
+      label: 'the almirah',
+      localX: -6.78,
+      localY: floorY,
+      localZ: 10.2,
+      insideX: -6.78,
+      insideZ: 10.64,
+      insideEyeY: floorY + 1.65,
+      insideYaw: 0,
+      exitX: -6.78,
+      exitZ: 9.45,
+      leftDoorPivot: r1Almirah.leftDoorPivot,
+      rightDoorPivot: r1Almirah.rightDoorPivot,
+      doorTarget: 0,
+      doorProgress: 0,
+    });
 
     // Colonial Window covered in elegant white paneled shutters, gabled pediment & stone sill (z = 11.15)
     const winGroup = new THREE.Group();
@@ -2807,11 +2825,11 @@ export class NightForestWorld {
 
     // Authentic Room 1 Details: Weathered colonial bedside nightstand with burnt candle stub
     const nightstand = new THREE.Group();
-    nightstand.position.set(-5.68, floorY, 10.28);
-    const nsBody = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.44), woodMat);
+    nightstand.position.set(-5.62, floorY, 10.28);
+    const nsBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.44), woodMat);
     nsBody.position.y = 0.34;
     nightstand.add(nsBody);
-    const nsTop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.04, 0.5), trimCaseMat);
+    const nsTop = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.04, 0.5), woodMat);
     nsTop.position.y = 0.66;
     nightstand.add(nsTop);
     const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.055, 0.02, 12), brassMat);
@@ -2857,10 +2875,20 @@ export class NightForestWorld {
     const whiteSheetMat = new THREE.MeshStandardMaterial({ color: 0xddd7cb, roughness: 0.88 });
     const redCoverMat = new THREE.MeshStandardMaterial({ color: 0x6b1418, roughness: 0.92 });
 
-    // King bed wooden frame (2.35m wide x 2.65m long)
-    const kBase = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.38, 2.65), kDarkWoodMat);
-    kBase.position.y = 0.22;
+    // King bed wooden frame (2.35m wide x 2.65m long, raised on legs so player can hide underneath)
+    const kBase = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.14, 2.65), kDarkWoodMat);
+    kBase.position.y = 0.42;
     kingGroup.add(kBase);
+    for (const [klx, klz] of [
+      [-1.08, -1.2],
+      [1.08, -1.2],
+      [-1.08, 1.2],
+      [1.08, 1.2],
+    ]) {
+      const kLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.038, 0.36, 8), kDarkWoodMat);
+      kLeg.position.set(klx, 0.18, klz);
+      kingGroup.add(kLeg);
+    }
 
     // Tall carved colonial headboard & footboard
     const kHead = new THREE.Mesh(new THREE.BoxGeometry(2.42, 1.45, 0.14), kWoodMat);
@@ -2905,6 +2933,20 @@ export class NightForestWorld {
       kingGroup.add(kPillow);
     }
     hall.add(kingGroup);
+    this.hideSpots.push({
+      id: 'bed_room2',
+      type: 'bed',
+      label: 'the king bed',
+      localX: -12.6,
+      localY: floorY,
+      localZ: 9.2,
+      insideX: -13.9,
+      insideZ: 9.2,
+      insideEyeY: floorY + 0.24,
+      insideYaw: -Math.PI / 2,
+      exitX: -12.15,
+      exitZ: 8.4,
+    });
 
     // Matching Nightstands flanking the king bed + dim bedside lamp
     for (const nz of [7.55, 10.85]) {
@@ -3741,15 +3783,48 @@ export class NightForestWorld {
 
     // Fixed Puja Room Shelf (with the golden sun medallion amulet in Drawer 2)
     this.shelfInstances = [];
+    this.collectibleArtifacts = [];
+    this.manuscriptPickups = [];
+    this.hideSpots = [];
     const pujaShelf = this._createThreeDrawerShelf({ hasAmulet: true, texLoader: pujaTexLoader });
     pujaShelf.group.position.set(-21.15, floorY, -0.18);
     hall.add(pujaShelf.group);
     this.pujaDrawers = pujaShelf.drawers;
-    this.shelfInstances.push({
+    const pujaShelfEntry = {
       localX: -21.15,
       localY: floorY,
       localZ: -0.18,
       drawers: pujaShelf.drawers,
+    };
+    this.shelfInstances.push(pujaShelfEntry);
+    if (pujaShelf.amuletMesh) {
+      this.collectibleArtifacts.push({
+        id: 'amulet',
+        name: 'Sun Medallion Amulet',
+        shelf: pujaShelfEntry,
+        drawerIndex: 1,
+        mesh: pujaShelf.amuletMesh,
+        collected: false,
+      });
+    }
+
+    // Manuscript 3 (Leaf Manuscript) exclusively in a random drawer of the Puja Room shelf
+    const pujaMsDrawerIdx = Math.floor(Math.random() * 3);
+    const ms3Mesh = this._createManuscriptInDrawer(
+      pujaTexLoader,
+      '/assets/manuscript_3.jpg',
+      'manuscript_3',
+      'Tantric Leaf Manuscript'
+    );
+    ms3Mesh.position.set(pujaMsDrawerIdx === 1 ? -0.36 : 0, -0.088, -0.04);
+    pujaShelf.drawers[pujaMsDrawerIdx].group.add(ms3Mesh);
+    this.manuscriptPickups.push({
+      id: 'manuscript_3',
+      title: 'Tantric Leaf Manuscript',
+      src: '/assets/manuscript_3.jpg',
+      mesh: ms3Mesh,
+      shelf: pujaShelfEntry,
+      drawerIndex: pujaMsDrawerIdx,
     });
 
     // Fixed 3-drawer shelves in the requested locations (all openable via keys 1, 2, 3)
@@ -3776,33 +3851,63 @@ export class NightForestWorld {
       extraShelf.group.position.set(spot.x, spot.y, spot.z);
       extraShelf.group.rotation.y = spot.rotY;
       hall.add(extraShelf.group);
-      this.shelfInstances.push({
+      const shelfEntry = {
         localX: spot.x,
         localY: spot.y,
         localZ: spot.z,
         drawers: extraShelf.drawers,
+      };
+      this.shelfInstances.push(shelfEntry);
+      extraShelf.drawers.forEach((d, drawerIndex) => {
+        extraDrawerSlots.push({ group: d.group, shelf: shelfEntry, drawerIndex });
       });
-      for (const d of extraShelf.drawers) {
-        extraDrawerSlots.push(d.group);
-      }
     }
 
-    // Shuffle all 12 non-Puja drawer slots and place the 4 realistic artifacts randomly
+    // Shuffle all 12 non-Puja drawer slots and place the 4 realistic artifacts + Manuscripts 1 & 2 randomly
     for (let i = extraDrawerSlots.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [extraDrawerSlots[i], extraDrawerSlots[j]] = [extraDrawerSlots[j], extraDrawerSlots[i]];
     }
     const ritualArtifacts = [
-      this._createRitualAshBowlArtifact(pujaTexLoader),
-      this._createBronzeLighterArtifact(pujaTexLoader),
-      this._createCarvedSindoorBoxArtifact(pujaTexLoader),
-      this._createPuppetCrossArtifact(),
+      { id: 'ash_bowl', name: 'Ritual Black Ash Bowl', mesh: this._createRitualAshBowlArtifact(pujaTexLoader) },
+      { id: 'bronze_lighter', name: 'Antique Bronze Lighter', mesh: this._createBronzeLighterArtifact(pujaTexLoader) },
+      { id: 'sindoor_box', name: 'Carved Brass Ritual Box', mesh: this._createCarvedSindoorBoxArtifact(pujaTexLoader) },
+      { id: 'puppet_cross', name: 'Puppet Cross-Controller', mesh: this._createPuppetCrossArtifact() },
     ];
     ritualArtifacts.forEach((art, idx) => {
-      const targetDrawer = extraDrawerSlots[idx];
-      if (targetDrawer) {
-        art.position.set(0, -0.09, -0.05);
-        targetDrawer.add(art);
+      const slot = extraDrawerSlots[idx];
+      if (slot) {
+        art.mesh.position.set(0, -0.09, -0.05);
+        slot.group.add(art.mesh);
+        this.collectibleArtifacts.push({
+          id: art.id,
+          name: art.name,
+          shelf: slot.shelf,
+          drawerIndex: slot.drawerIndex,
+          mesh: art.mesh,
+          collected: false,
+        });
+      }
+    });
+
+    const nonPujaManuscripts = [
+      { id: 'manuscript_1', title: 'Zamindar Lineage Scroll', src: '/assets/manuscript_1.jpg' },
+      { id: 'manuscript_2', title: 'The Puppeteer Curse Scroll', src: '/assets/manuscript_2.jpg' },
+    ];
+    nonPujaManuscripts.forEach((ms, idx) => {
+      const slot = extraDrawerSlots[ritualArtifacts.length + idx];
+      if (slot) {
+        const msMesh = this._createManuscriptInDrawer(pujaTexLoader, ms.src, ms.id, ms.title);
+        msMesh.position.set(0, -0.088, -0.04);
+        slot.group.add(msMesh);
+        this.manuscriptPickups.push({
+          id: ms.id,
+          title: ms.title,
+          src: ms.src,
+          mesh: msMesh,
+          shelf: slot.shelf,
+          drawerIndex: slot.drawerIndex,
+        });
       }
     });
 
@@ -3852,6 +3957,7 @@ export class NightForestWorld {
     pShelf.add(cabTopTrim);
 
     const drawers = [];
+    let amuletMesh = null;
     const drawerHeights = [0.97, 0.64, 0.31];
     for (let dIdx = 0; dIdx < 3; dIdx++) {
       const dy = drawerHeights[dIdx];
@@ -3893,7 +3999,7 @@ export class NightForestWorld {
         drGroup.add(velvetPad);
 
         const amuletTex = texLoader.load('/assets/puja_amulet.png');
-        const amuletMesh = new THREE.Mesh(
+        amuletMesh = new THREE.Mesh(
           new THREE.PlaneGeometry(0.32, 0.34),
           new THREE.MeshStandardMaterial({
             map: amuletTex,
@@ -3952,7 +4058,48 @@ export class NightForestWorld {
       pShelf.add(leaf);
     }
 
-    return { group: pShelf, drawers };
+    return { group: pShelf, drawers, amuletMesh };
+  }
+
+  _createManuscriptInDrawer(texLoader, imageSrc, id, title) {
+    const msCanvas = document.createElement('canvas');
+    const msTex = new THREE.CanvasTexture(msCanvas);
+    msTex.colorSpace = THREE.SRGBColorSpace;
+    const msImg = new Image();
+    msImg.onload = () => {
+      msCanvas.width = msImg.width;
+      msCanvas.height = msImg.height;
+      const mctx = msCanvas.getContext('2d');
+      mctx.drawImage(msImg, 0, 0);
+      const imgData = mctx.getImageData(0, 0, msCanvas.width, msCanvas.height);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const maxC = Math.max(data[i], data[i + 1], data[i + 2]);
+        if (maxC < 14) {
+          data[i + 3] = 0;
+        } else if (maxC < 32) {
+          data[i + 3] = Math.round(((maxC - 14) / 18) * 255);
+        }
+      }
+      mctx.putImageData(imgData, 0, 0);
+      msTex.needsUpdate = true;
+    };
+    msImg.src = imageSrc;
+
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.19, 0.35),
+      new THREE.MeshStandardMaterial({
+        map: msTex,
+        transparent: true,
+        alphaTest: 0.1,
+        roughness: 0.88,
+        side: THREE.DoubleSide,
+      })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = Math.PI + (Math.random() - 0.5) * 0.18;
+    mesh.userData = { manuscriptId: id, manuscriptSrc: imageSrc, manuscriptTitle: title };
+    return mesh;
   }
 
   _createRitualAshBowlArtifact(texLoader) {
@@ -4227,6 +4374,142 @@ export class NightForestWorld {
     return d.open;
   }
 
+  getCollectibleArtifactInOpenDrawer(worldX, worldZ, floorY = 0.92) {
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    for (const art of this.collectibleArtifacts) {
+      if (art.collected) continue;
+      if (Math.abs(art.shelf.localY - floorY) > 1.5) continue;
+      const d = art.shelf.drawers[art.drawerIndex];
+      if (!d || (!d.open && d.progress < 0.45)) continue;
+      if (Math.hypot(lx - art.shelf.localX, lz - art.shelf.localZ) < 2.7) {
+        return art;
+      }
+    }
+    return null;
+  }
+
+  collectArtifact(artifact) {
+    if (!artifact || artifact.collected) return false;
+    artifact.collected = true;
+    artifact.mesh.visible = false;
+    return true;
+  }
+
+  getNearestOpenManuscript(worldX, worldZ, floorY = 0.92) {
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    for (const ms of this.manuscriptPickups) {
+      if (Math.abs(ms.shelf.localY - floorY) > 1.5) continue;
+      const d = ms.shelf.drawers[ms.drawerIndex];
+      if (!d || (!d.open && d.progress < 0.45)) continue;
+      if (Math.hypot(lx - ms.shelf.localX, lz - ms.shelf.localZ) < 2.7) {
+        return ms;
+      }
+    }
+    return null;
+  }
+
+  getManuscriptRayTargets() {
+    const targets = [];
+    for (const ms of this.manuscriptPickups) {
+      const d = ms.shelf.drawers[ms.drawerIndex];
+      if (d && (d.open || d.progress > 0.45)) {
+        targets.push(ms.mesh);
+      }
+    }
+    return targets;
+  }
+
+  _createHideableAlmirah() {
+    const group = new THREE.Group();
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x1e130b, roughness: 0.85 });
+    const innerMat = new THREE.MeshStandardMaterial({ color: 0x0d0805, roughness: 0.94 });
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x7c7e82, metalness: 0.7, roughness: 0.35 });
+
+    // Subtle striped beige panel texture matching the Study Almirah
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 128;
+    pCanvas.height = 256;
+    const pctx = pCanvas.getContext('2d');
+    pctx.fillStyle = '#9c8b70';
+    pctx.fillRect(0, 0, 128, 256);
+    for (let x = 0; x < 128; x += 6) {
+      pctx.fillStyle = x % 12 === 0 ? 'rgba(65, 48, 30, 0.28)' : 'rgba(195, 180, 150, 0.2)';
+      pctx.fillRect(x, 0, 3, 256);
+    }
+    const panelTex = new THREE.CanvasTexture(pCanvas);
+    panelTex.colorSpace = THREE.SRGBColorSpace;
+    const panelMat = new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.86 });
+
+    // Hollow wardrobe carcass (1.48m wide x 2.38m tall x 0.88m deep)
+    for (const sx of [-0.71, 0.71]) {
+      const sideW = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.38, 0.88), darkWoodMat);
+      sideW.position.set(sx, 1.19, 0);
+      group.add(sideW);
+    }
+    const backW = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.38, 0.06), innerMat);
+    backW.position.set(0, 1.19, -0.41);
+    group.add(backW);
+    const topW = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.88), darkWoodMat);
+    topW.position.set(0, 2.33, 0);
+    group.add(topW);
+    const botW = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.88), darkWoodMat);
+    botW.position.set(0, 0.03, 0);
+    group.add(botW);
+
+    // Left Hinged Door
+    const leftDoorPivot = new THREE.Group();
+    leftDoorPivot.position.set(-0.67, 0, 0.43);
+    const lBase = new THREE.Mesh(new THREE.BoxGeometry(0.66, 2.22, 0.045), darkWoodMat);
+    lBase.position.set(0.33, 1.17, 0);
+    leftDoorPivot.add(lBase);
+    const lPanel = new THREE.Mesh(new THREE.BoxGeometry(0.54, 1.98, 0.035), panelMat);
+    lPanel.position.set(0.33, 1.17, 0.018);
+    leftDoorPivot.add(lPanel);
+    const lHandle = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.22, 0.05), handleMat);
+    lHandle.position.set(0.58, 1.15, 0.04);
+    leftDoorPivot.add(lHandle);
+    group.add(leftDoorPivot);
+
+    // Right Hinged Door
+    const rightDoorPivot = new THREE.Group();
+    rightDoorPivot.position.set(0.67, 0, 0.43);
+    const rBase = new THREE.Mesh(new THREE.BoxGeometry(0.66, 2.22, 0.045), darkWoodMat);
+    rBase.position.set(-0.33, 1.17, 0);
+    rightDoorPivot.add(rBase);
+    const rPanel = new THREE.Mesh(new THREE.BoxGeometry(0.54, 1.98, 0.035), panelMat);
+    rPanel.position.set(-0.33, 1.17, 0.018);
+    rightDoorPivot.add(rPanel);
+    const rHandle = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.22, 0.05), handleMat);
+    rHandle.position.set(-0.58, 1.15, 0.04);
+    rightDoorPivot.add(rHandle);
+    group.add(rightDoorPivot);
+
+    return { group, leftDoorPivot, rightDoorPivot };
+  }
+
+  getNearestHideSpot(worldX, worldZ, floorY = 0.92) {
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    let best = null;
+    let bestDist = 2.6;
+    for (const h of this.hideSpots) {
+      if (Math.abs(h.localY - floorY) > 1.5) continue;
+      const dist = Math.hypot(lx - h.localX, lz - h.localZ);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = h;
+      }
+    }
+    return best;
+  }
+
+  setAlmirahDoorState(spot, target) {
+    if (!spot || spot.type !== 'almirah') return;
+    spot.doorTarget = target;
+  }
+
   toggleStudyCupboard() {
     this.studyCupboardOpen = !this.studyCupboardOpen;
     return this.studyCupboardOpen;
@@ -4386,6 +4669,17 @@ export class NightForestWorld {
         if (Math.abs(d.progress - target) > 0.002) {
           d.progress += (target - d.progress) * Math.min(1, dt * 8.5);
           d.group.position.z = -0.36 * d.progress;
+        }
+      }
+    }
+
+    for (const h of this.hideSpots) {
+      if (h.type === 'almirah' && h.leftDoorPivot && h.rightDoorPivot) {
+        const target = h.doorTarget ?? 0;
+        if (Math.abs(h.doorProgress - target) > 0.002) {
+          h.doorProgress += (target - h.doorProgress) * Math.min(1, dt * 6.5);
+          h.leftDoorPivot.rotation.y = -1.55 * h.doorProgress;
+          h.rightDoorPivot.rotation.y = 1.55 * h.doorProgress;
         }
       }
     }

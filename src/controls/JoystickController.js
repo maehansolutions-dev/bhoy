@@ -29,6 +29,8 @@ export class JoystickController {
     this.onRingBell = null;
     this.onToggleDrawer = null;
     this.onToggleCupboard = null;
+    this.onCollectArtifact = null;
+    this.onToggleHide = null;
 
     this._bindEvents();
   }
@@ -61,6 +63,13 @@ export class JoystickController {
       }
       if (e.code === 'KeyO' && !e.repeat && this.onToggleCupboard) {
         this.onToggleCupboard();
+      }
+      if (e.code === 'F3' && !e.repeat) {
+        e.preventDefault();
+        if (this.onCollectArtifact) this.onCollectArtifact();
+      }
+      if (e.code === 'KeyH' && !e.repeat && this.onToggleHide) {
+        this.onToggleHide();
       }
     });
 

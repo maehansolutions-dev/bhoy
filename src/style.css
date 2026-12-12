@@ -764,3 +764,161 @@ body,
   border-color: #fbbf24;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.85), 0 0 16px rgba(245, 158, 11, 0.35);
 }
+
+/* ==================== RITUAL ARTIFACT CHECKLIST ==================== */
+#hud-default-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#hud-default-top.hidden {
+  display: none;
+}
+
+.hud-checklist {
+  background: var(--panel-bg);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-amber);
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-width: 248px;
+  max-width: 300px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.hud-checklist.hidden {
+  display: none;
+}
+
+.checklist-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--accent-amber);
+  margin-bottom: 7px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 5px;
+}
+
+.checklist-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.checklist-items li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #e2e8f0;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.checklist-items li .chk-box {
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid rgba(245, 158, 11, 0.7);
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  color: #0b0f17;
+  flex-shrink: 0;
+}
+
+.checklist-items li.collected {
+  color: #94a3b8;
+  text-decoration: line-through;
+  opacity: 0.82;
+}
+
+.checklist-items li.collected .chk-box {
+  background: #f59e0b;
+  border-color: #f59e0b;
+}
+
+.checklist-items li.collected .chk-box::after {
+  content: '✓';
+}
+
+.hud-checklist-hint {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.76rem;
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.hud-checklist-hint.hidden {
+  display: none;
+}
+
+/* ==================== READABLE MANUSCRIPT MODAL ==================== */
+.manuscript-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 6, 10, 0.84);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: pointer;
+  opacity: 1;
+  transition: opacity 0.24s ease;
+}
+
+.manuscript-overlay.hidden {
+  display: none;
+}
+
+.manuscript-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-height: 92vh;
+  max-width: 92vw;
+  transform: scale(1);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.manuscript-overlay.minimizing {
+  opacity: 0;
+}
+
+.manuscript-overlay.minimizing .manuscript-card {
+  transform: scale(0.22) translateY(120px);
+  opacity: 0;
+}
+
+.manuscript-img {
+  max-height: 82vh;
+  max-width: 88vw;
+  width: auto;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+  object-fit: contain;
+  user-select: none;
+}
+
+.manuscript-close-hint {
+  font-size: 0.82rem;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  padding: 5px 14px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+}

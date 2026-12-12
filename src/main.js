@@ -33,8 +33,21 @@ class HorrorGame {
     this.startRideBtn = document.getElementById('start-ride-btn');
 
     this.hud = document.getElementById('hud');
+    this.hudDefaultTop = document.getElementById('hud-default-top');
     this.hudPhaseLabel = document.getElementById('hud-phase-label');
     this.hudObjective = document.getElementById('hud-objective');
+    this.hudChecklist = document.getElementById('hud-checklist');
+    this.checklistCount = document.getElementById('checklist-count');
+    this.checklistItems = document.getElementById('checklist-items');
+    this.hudChecklistHint = document.getElementById('hud-checklist-hint');
+    this.manuscriptOverlay = document.getElementById('manuscript-overlay');
+    this.manuscriptImg = document.getElementById('manuscript-img');
+    this.hasReadManuscript = false;
+    this.hasDiscoveredManuscript3 = false;
+    this.manuscriptOpen = false;
+    this.collectedArtifacts = new Set();
+    this.raycaster = new THREE.Raycaster();
+    this.hideState = null;
     this.rideTelemetry = document.getElementById('ride-telemetry');
     this.footTelemetry = document.getElementById('foot-telemetry');
     this.hudSpeed = document.getElementById('hud-speed');
@@ -261,6 +274,89 @@ class HorrorGame {
         this.world.toggleShelfDrawer(shelf, drawerIndex);
       }
     };
+
+    this.controls.onToggleHide = () => {
+      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened || this.manuscriptOpen) return;
+      if (this.hideState) {
+        if (this.hideState.phase === 'hiding') {
+          const spot = this.hideState.spot;
+          if (spot.type === 'almirah') {
+            this.world.setAlmirahDoorState(spot, 1);
+          }
+          this.hideState = {
+            spot,
+            phase: 'exiting',
+            timer: 0,
+            startX: this.playerPos.x,
+            startZ: this.playerPos.z,
+            startEyeY: spot.insideEyeY,
+            startYaw: this.playerYaw,
+          };
+        }
+        return;
+      }
+      const spot = this.world.getNearestHideSpot(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (!spot) return;
+      if (spot.type === 'almirah') {
+        this.world.setAlmirahDoorState(spot, 1);
+      }
+      this.hideState = {
+        spot,
+        phase: 'entering',
+        timer: 0,
+        startX: this.playerPos.x,
+        startZ: this.playerPos.z,
+        startEyeY: this.interiorFloorY + 1.68,
+        startYaw: this.playerYaw,
+      };
+    };
+
+    this.controls.onCollectArtifact = () => {
+      if (
+        this.state !== STATE.ON_FOOT ||
+        !this.world.doorOpened ||
+        this.manuscriptOpen ||
+        !this.hasDiscoveredManuscript3
+      ) {
+        return;
+      }
+      const art = this.world.getCollectibleArtifactInOpenDrawer(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (art && this.world.collectArtifact(art)) {
+        this.collectedArtifacts.add(art.id);
+        this._refreshChecklistUI();
+      }
+    };
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened || this.manuscriptOpen) return;
+      const targets = this.world.getManuscriptRayTargets();
+      if (!targets.length) return;
+      const ndc =
+        document.pointerLockElement === this.canvas
+          ? new THREE.Vector2(0, 0)
+          : new THREE.Vector2(
+              (e.clientX / window.innerWidth) * 2 - 1,
+              -(e.clientY / window.innerHeight) * 2 + 1
+            );
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const hits = this.raycaster.intersectObjects(targets, false);
+      if (hits.length > 0 && hits[0].distance < 3.8) {
+        const { manuscriptSrc, manuscriptId } = hits[0].object?.userData || {};
+        if (manuscriptSrc) this._openManuscript(manuscriptSrc, manuscriptId);
+      }
+    });
+
+    if (this.manuscriptOverlay) {
+      this.manuscriptOverlay.addEventListener('click', () => this._closeManuscript());
+    }
 
     this.controls.onToggleCupboard = () => {
       if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
@@ -491,7 +587,7 @@ class HorrorGame {
     this.playerYaw -= look.x * 0.0026;
     this.playerPitch = Math.max(-1.15, Math.min(1.15, this.playerPitch - look.y * 0.0024));
 
-    const isMoving = input.magnitude > 0.08;
+    const isMoving = !this.hideState && input.magnitude > 0.08;
     const wantsRun = input.isRunning && this.stamina > 2;
     const speed = !isMoving ? 0 : wantsRun ? 7.2 : 3.6;
 
@@ -524,6 +620,66 @@ class HorrorGame {
     // Keep Sneha within the left-side Plot No 6 courtyard; allow walking up the front steps & inside when door is open
     const cx = getRoadCenterX(GATE_Z);
     const mansionBaseX = cx + MANSION_OFFSET_X;
+
+    if (this.hideState) {
+      this.audio.stopFootsteps();
+      const hs = this.hideState;
+      const spot = hs.spot;
+      const targetX = mansionBaseX + (hs.phase === 'exiting' ? spot.exitX : spot.insideX);
+      const targetZ = MANSION_Z + (hs.phase === 'exiting' ? spot.exitZ : spot.insideZ);
+      const targetEyeY = hs.phase === 'exiting' ? this.interiorFloorY + 1.68 : spot.insideEyeY;
+
+      if (hs.phase === 'entering' || hs.phase === 'exiting') {
+        hs.timer = Math.min(1, hs.timer + dt / 0.55);
+        const t = hs.timer * hs.timer * (3 - 2 * hs.timer);
+        this.playerPos.x = hs.startX + (targetX - hs.startX) * t;
+        this.playerPos.z = hs.startZ + (targetZ - hs.startZ) * t;
+        const eyeY = hs.startEyeY + (targetEyeY - hs.startEyeY) * t;
+        if (hs.phase === 'entering') {
+          let diff = ((spot.insideYaw - hs.startYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+          if (diff < -Math.PI) diff += Math.PI * 2;
+          this.playerYaw = hs.startYaw + diff * t;
+          this.playerPitch *= 1 - t;
+        }
+        this.camera.position.set(this.playerPos.x, eyeY, this.playerPos.z);
+        if (hs.timer >= 1) {
+          if (hs.phase === 'entering') {
+            hs.phase = 'hiding';
+            if (spot.type === 'almirah') {
+              this.world.setAlmirahDoorState(spot, 0.085);
+            }
+          } else {
+            if (spot.type === 'almirah') {
+              this.world.setAlmirahDoorState(spot, 0);
+            }
+            this.hideState = null;
+          }
+        }
+      } else {
+        this.playerPos.x = targetX;
+        this.playerPos.z = targetZ;
+        let yawDelta = ((this.playerYaw - spot.insideYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+        if (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+        yawDelta = Math.max(-0.45, Math.min(0.45, yawDelta));
+        this.playerYaw = spot.insideYaw + yawDelta;
+        this.playerPitch = Math.max(-0.25, Math.min(0.25, this.playerPitch));
+        this.camera.position.set(targetX, spot.insideEyeY, targetZ);
+      }
+
+      this.camera.rotation.order = 'YXZ';
+      this.camera.rotation.y = this.playerYaw;
+      this.camera.rotation.x = this.playerPitch;
+      this.camera.rotation.z = 0;
+      const hideMsg = hs?.phase === 'hiding' ? 'Press H to come out' : 'Hiding...';
+      this.hudObjective.textContent = hideMsg;
+      if (this.hasReadManuscript && this.hudChecklistHint) {
+        this.hudChecklistHint.textContent = hideMsg;
+        this.hudChecklistHint.classList.remove('hidden');
+      }
+      this.hudStance.textContent = 'HIDING';
+      return;
+    }
+
     const onStairsCorridor = Math.abs(this.playerPos.z - MANSION_Z) < 3.2;
     const insideManor =
       this.world.doorOpened &&
@@ -709,17 +865,54 @@ class HorrorGame {
           this.hudObjective.textContent = this.world.studyCupboardOpen
             ? 'Press O to close the cupboard'
             : 'Press O to open the cupboard';
-        } else if (this.world.getNearestDrawerShelf(this.playerPos.x, this.playerPos.z, this.interiorFloorY)) {
-          this.hudObjective.textContent = 'Press 1, 2, or 3 to open/close the 3 shelf drawers';
-        } else if (
-          this.interiorFloorY < 3.5 &&
-          Math.hypot(this.playerPos.x - mansionBaseX - -22.5, this.playerPos.z - MANSION_Z - -2.5) < 3.6
-        ) {
-          this.hudObjective.textContent = 'Press Ctrl+2 to ring the bronze temple bell';
-        } else if (distToClock !== null && distToClock < 3.2 && this.interiorFloorY < 3.5) {
-          this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
         } else {
-          this.hudObjective.textContent = 'Explore the ground floor, kitchen, rooms, and 1st-floor gallery';
+          const openArt = this.world.getCollectibleArtifactInOpenDrawer(
+            this.playerPos.x,
+            this.playerPos.z,
+            this.interiorFloorY
+          );
+          const openMs = this.world.getNearestOpenManuscript(
+            this.playerPos.x,
+            this.playerPos.z,
+            this.interiorFloorY
+          );
+          const hideSpot = this.world.getNearestHideSpot(
+            this.playerPos.x,
+            this.playerPos.z,
+            this.interiorFloorY
+          );
+          if (openArt && this.hasDiscoveredManuscript3) {
+            this.hudObjective.textContent = 'Press F3 to collect artifact';
+          } else if (openMs) {
+            this.hudObjective.textContent = 'Click on the manuscript to read';
+          } else if (hideSpot) {
+            this.hudObjective.textContent =
+              hideSpot.type === 'almirah'
+                ? 'Press H to hide inside the almirah'
+                : `Press H to hide under ${hideSpot.label}`;
+          } else if (this.world.getNearestDrawerShelf(this.playerPos.x, this.playerPos.z, this.interiorFloorY)) {
+            this.hudObjective.textContent = 'Press 1, 2, or 3 to open/close the 3 shelf drawers';
+          } else if (
+            this.interiorFloorY < 3.5 &&
+            Math.hypot(this.playerPos.x - mansionBaseX - -22.5, this.playerPos.z - MANSION_Z - -2.5) < 3.6
+          ) {
+            this.hudObjective.textContent = 'Press Ctrl+2 to ring the bronze temple bell';
+          } else if (distToClock !== null && distToClock < 3.2 && this.interiorFloorY < 3.5) {
+            this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
+          } else {
+            this.hudObjective.textContent = 'Explore the ground floor, kitchen, rooms, and 1st-floor gallery';
+          }
+        }
+      }
+
+      if (this.hasReadManuscript && this.hudChecklistHint) {
+        const msg = this.hudObjective.textContent;
+        const isIdle = msg === 'Explore the ground floor, kitchen, rooms, and 1st-floor gallery';
+        if (isIdle) {
+          this.hudChecklistHint.classList.add('hidden');
+        } else {
+          this.hudChecklistHint.textContent = msg;
+          this.hudChecklistHint.classList.remove('hidden');
         }
       }
     } else if (onStairsCorridor && this.playerPos.x < stairStart) {
@@ -749,6 +942,45 @@ class HorrorGame {
     this.hudStance.textContent = !isMoving ? 'IDLE' : wantsRun ? 'RUNNING' : 'WALKING';
     this.staminaFill.style.width = `${this.stamina}%`;
     this.staminaFill.style.background = this.stamina < 25 ? '#ef4444' : '#22c55e';
+  }
+
+  _openManuscript(src, id = '') {
+    if (!this.manuscriptOverlay || !this.manuscriptImg) return;
+    this.manuscriptOpen = true;
+    this.manuscriptImg.src = src;
+    this.manuscriptOverlay.classList.remove('hidden', 'minimizing');
+    if (document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+    if (id === 'manuscript_3' || src.includes('manuscript_3')) {
+      this.hasDiscoveredManuscript3 = true;
+    }
+    if (!this.hasReadManuscript) {
+      this.hasReadManuscript = true;
+      this.hudDefaultTop?.classList.add('hidden');
+      this.hudChecklist?.classList.remove('hidden');
+      this._refreshChecklistUI();
+    }
+  }
+
+  _closeManuscript() {
+    if (!this.manuscriptOpen || !this.manuscriptOverlay) return;
+    this.manuscriptOverlay.classList.add('minimizing');
+    setTimeout(() => {
+      this.manuscriptOverlay.classList.add('hidden');
+      this.manuscriptOverlay.classList.remove('minimizing');
+      this.manuscriptOpen = false;
+    }, 230);
+  }
+
+  _refreshChecklistUI() {
+    if (!this.checklistItems || !this.checklistCount) return;
+    this.checklistCount.textContent = String(this.collectedArtifacts.size);
+    const items = this.checklistItems.querySelectorAll('li[data-artifact]');
+    items.forEach((li) => {
+      const id = li.getAttribute('data-artifact');
+      li.classList.toggle('collected', this.collectedArtifacts.has(id));
+    });
   }
 
   _loop(now) {

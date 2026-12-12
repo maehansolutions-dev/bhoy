@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>à¦­à§Ÿ â€” Detective Sneha</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <script type="module" crossorigin src="/assets/index-B3p0X9RR.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-Btxc0S90.css">
+    <script type="module" crossorigin src="/assets/index-DXTSJChT.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DHWLTamP.css">
   </head>
   <body>
     <div id="game-root">
@@ -80,18 +80,40 @@
         </div>
       </div>
 
+      <!-- Readable Manuscript Overlay -->
+      <div id="manuscript-overlay" class="manuscript-overlay hidden" title="Click to minimize">
+        <div class="manuscript-card">
+          <img id="manuscript-img" src="" alt="Manuscript" class="manuscript-img" />
+          <div class="manuscript-close-hint">Click anywhere on the manuscript to minimize</div>
+        </div>
+      </div>
+
       <!-- In-Game HUD -->
       <div id="hud" class="hidden">
         <div class="hud-top-left">
-          <div class="hud-portrait-wrap">
-            <img src="/assets/sneha_portrait.jpg" alt="Sneha" class="hud-portrait" />
-            <div class="hud-char-info">
-              <span class="hud-name">DET. SNEHA</span>
-              <span id="hud-phase-label" class="hud-phase">Riding to Plot No 6</span>
+          <div id="hud-default-top">
+            <div class="hud-portrait-wrap">
+              <img src="/assets/sneha_portrait.jpg" alt="Sneha" class="hud-portrait" />
+              <div class="hud-char-info">
+                <span class="hud-name">DET. SNEHA</span>
+                <span id="hud-phase-label" class="hud-phase">Riding to Plot No 6</span>
+              </div>
+            </div>
+            <div class="hud-objective" id="hud-objective">
+              Follow the forest road to Plot No 6, Mirzapur
             </div>
           </div>
-          <div class="hud-objective" id="hud-objective">
-            Follow the forest road to Plot No 6, Mirzapur
+
+          <div id="hud-checklist" class="hud-checklist hidden">
+            <div class="checklist-title">RITUAL ARTIFACTS (<span id="checklist-count">0</span>/5)</div>
+            <ul id="checklist-items" class="checklist-items">
+              <li data-artifact="amulet"><span class="chk-box"></span>Artifact 1</li>
+              <li data-artifact="ash_bowl"><span class="chk-box"></span>Artifact 2</li>
+              <li data-artifact="bronze_lighter"><span class="chk-box"></span>Artifact 3</li>
+              <li data-artifact="sindoor_box"><span class="chk-box"></span>Artifact 4</li>
+              <li data-artifact="puppet_cross"><span class="chk-box"></span>Artifact 5</li>
+            </ul>
+            <div id="hud-checklist-hint" class="hud-checklist-hint hidden"></div>
           </div>
         </div>
 
