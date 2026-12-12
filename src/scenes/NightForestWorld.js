@@ -1623,6 +1623,162 @@ export class NightForestWorld {
       addUpperSconce(-1.2, side * 5.42, rot);
     }
 
+    // Mounted Stuffed Stag Head Trophy on the upper left gallery wall between the two doors (above the sconce)
+    const stagCanvas = document.createElement('canvas');
+    stagCanvas.width = 512;
+    stagCanvas.height = 512;
+    const stagTex = new THREE.CanvasTexture(stagCanvas);
+    const stagImg = new Image();
+    stagImg.onload = () => {
+      const sCtx = stagCanvas.getContext('2d');
+      sCtx.drawImage(stagImg, 0, 0, 512, 512);
+      const imgData = sCtx.getImageData(0, 0, 512, 512);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] + d[i + 1] + d[i + 2] < 26) {
+          d[i + 3] = 0;
+        }
+      }
+      sCtx.putImageData(imgData, 0, 0);
+      stagTex.needsUpdate = true;
+    };
+    stagImg.src = '/assets/stag_trophy.jpg';
+
+    const stagGroup = new THREE.Group();
+    stagGroup.position.set(-7.3, topY + 3.22, 5.4);
+    stagGroup.rotation.y = Math.PI;
+    const stagMount = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 1.65),
+      new THREE.MeshStandardMaterial({
+        map: stagTex,
+        transparent: true,
+        alphaTest: 0.12,
+        roughness: 0.68,
+        side: THREE.DoubleSide,
+      })
+    );
+    stagGroup.add(stagMount);
+    hall.add(stagGroup);
+
+    // Realistic 3D Antique Grand Piano under the left gallery wing between Room 2 and the back urn
+    const pianoGroup = new THREE.Group();
+    pianoGroup.position.set(-14.2, floorY, 4.25);
+    pianoGroup.rotation.y = Math.PI * 0.85;
+
+    const pianoEbonyMat = new THREE.MeshStandardMaterial({ color: 0x150e0a, roughness: 0.34, metalness: 0.14 });
+    const pianoTrimMat = new THREE.MeshStandardMaterial({ color: 0x261710, roughness: 0.45 });
+    const pianoBrassMat = new THREE.MeshStandardMaterial({ color: 0xb88b32, metalness: 0.82, roughness: 0.3 });
+    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xd8cfbe, roughness: 0.45 });
+    const sharpKeyMat = new THREE.MeshStandardMaterial({ color: 0x0d0b0a, roughness: 0.4 });
+    const harpTex = new THREE.TextureLoader().load('/assets/piano_harp.jpg');
+
+    // Classic Grand Piano S-curve silhouette (keyboard along +Z = +0.85, tail toward -Z = -1.15)
+    const bodyShape = new THREE.Shape();
+    bodyShape.moveTo(-0.74, 0.72);
+    bodyShape.lineTo(0.74, 0.72);
+    bodyShape.lineTo(0.74, 0.18);
+    bodyShape.bezierCurveTo(0.74, -0.22, 0.36, -0.35, 0.36, -0.78);
+    bodyShape.bezierCurveTo(0.36, -1.15, -0.18, -1.28, -0.46, -1.12);
+    bodyShape.bezierCurveTo(-0.74, -0.95, -0.74, -0.35, -0.74, 0.72);
+
+    const pianoCase = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(bodyShape, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.015, bevelSegments: 2 }),
+      pianoEbonyMat
+    );
+    pianoCase.rotation.x = Math.PI / 2;
+    pianoCase.position.y = 1.02;
+    pianoGroup.add(pianoCase);
+
+    // Nano Banana Photorealistic Soundboard & Brass Harp seated inside the rim
+    const harpMesh = new THREE.Mesh(
+      new THREE.ShapeGeometry(bodyShape),
+      new THREE.MeshStandardMaterial({ map: harpTex, roughness: 0.48, metalness: 0.35 })
+    );
+    harpMesh.rotation.x = -Math.PI / 2;
+    harpMesh.position.y = 1.032;
+    harpMesh.scale.set(0.92, 0.92, 1);
+    pianoGroup.add(harpMesh);
+
+    // Propped-open Grand Piano Lid + Prop Stick
+    const lidPivot = new THREE.Group();
+    lidPivot.position.set(-0.74, 1.04, 0);
+    const lidMesh = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(bodyShape, { depth: 0.032, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2 }),
+      pianoEbonyMat
+    );
+    lidMesh.rotation.x = Math.PI / 2;
+    lidMesh.position.set(0.74, 0.02, 0);
+    lidPivot.add(lidMesh);
+    lidPivot.rotation.z = 0.62;
+    pianoGroup.add(lidPivot);
+
+    const propStick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.78, 8), pianoEbonyMat);
+    propStick.position.set(0.32, 1.32, -0.2);
+    propStick.rotation.z = -0.32;
+    pianoGroup.add(propStick);
+
+    // Keyboard Shelf, Ivory White Keys & Ebony Black Keys
+    const keyBed = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.36), pianoEbonyMat);
+    keyBed.position.set(0, 0.74, 0.84);
+    pianoGroup.add(keyBed);
+    const numWhite = 28;
+    const kw = 1.34 / numWhite;
+    for (let k = 0; k < numWhite; k++) {
+      const kx = -0.67 + (k + 0.5) * kw;
+      const wKey = new THREE.Mesh(new THREE.BoxGeometry(kw * 0.88, 0.03, 0.19), ivoryMat);
+      wKey.position.set(kx, 0.805, 0.88);
+      pianoGroup.add(wKey);
+      if (k < numWhite - 1 && k % 7 !== 2 && k % 7 !== 6) {
+        const bKey = new THREE.Mesh(new THREE.BoxGeometry(kw * 0.54, 0.035, 0.12), sharpKeyMat);
+        bKey.position.set(kx + kw * 0.5, 0.822, 0.84);
+        pianoGroup.add(bKey);
+      }
+    }
+
+    // Music Desk & Aged Sheet Music
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.02), pianoTrimMat);
+    desk.position.set(0, 1.12, 0.62);
+    desk.rotation.x = -0.22;
+    pianoGroup.add(desk);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.2), ivoryMat);
+    sheet.position.set(0, 1.13, 0.635);
+    sheet.rotation.x = -0.22;
+    pianoGroup.add(sheet);
+
+    // 3 Turned Legs with Brass Casters & Pedal Lyre
+    for (const [lx, lz] of [[-0.6, 0.72], [0.6, 0.72], [-0.15, -0.92]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.038, 0.72, 10), pianoEbonyMat);
+      leg.position.set(lx, 0.38, lz);
+      pianoGroup.add(leg);
+      const caster = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.04, 8), pianoBrassMat);
+      caster.position.set(lx, 0.02, lz);
+      pianoGroup.add(caster);
+    }
+    const lyre = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.68, 0.06), pianoEbonyMat);
+    lyre.position.set(0, 0.36, 0.58);
+    pianoGroup.add(lyre);
+    for (const px of [-0.05, 0, 0.05]) {
+      const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.018, 0.1), pianoBrassMat);
+      pedal.position.set(px, 0.05, 0.62);
+      pianoGroup.add(pedal);
+    }
+
+    // Matching Tufted Piano Bench
+    const bench = new THREE.Group();
+    bench.position.set(0, 0, 1.42);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.09, 0.38), pianoTrimMat);
+    seat.position.y = 0.48;
+    bench.add(seat);
+    for (const bx of [-0.36, 0.36]) {
+      for (const bz of [-0.14, 0.14]) {
+        const bLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.018, 0.46, 8), pianoEbonyMat);
+        bLeg.position.set(bx, 0.23, bz);
+        bench.add(bLeg);
+      }
+    }
+    pianoGroup.add(bench);
+    hall.add(pianoGroup);
+
     // Spooky Upper Room behind the unlocked door at (-4.2, topY, 5.45)
     const uRoomFloorMat = new THREE.MeshStandardMaterial({ color: 0x22160f, roughness: 0.88 });
     const uRoomCeilY = topY + 3.8;
