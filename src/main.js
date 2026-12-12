@@ -496,9 +496,12 @@ class HorrorGame {
         // Inside Room 3 (Enlarged Haunted Colonial Study)
         minX = mansionBaseX - 16.6;
         maxX = mansionBaseX - 10.3;
-      } else if (lz >= -3.6 && lz <= -1.4 && this.world.isRoomOpen('room4')) {
-        // Hallway & Room 4 doorway
-        minX = mansionBaseX - 23.2;
+      } else if (
+        (lx < -18.5 && lz >= -5.0 && lz <= 0.1) ||
+        (lz >= -3.6 && lz <= -1.4 && this.world.isRoomOpen('room4'))
+      ) {
+        // Inside Room 4 (Haunted Puja Room) & doorway
+        minX = mansionBaseX - 22.8;
       } else {
         minX = mansionBaseX - 18.2;
       }
@@ -542,12 +545,19 @@ class HorrorGame {
         const inSideRoomPosZ = this.playerPos.z > MANSION_Z + 5.2;
         const inSideRoomNegZ = this.playerPos.z < MANSION_Z - 5.2;
 
+        const inPujaRoom = lx < -18.5;
         const maxZ = nearKitchenArch
           ? MANSION_Z + 12.6
-          : nearRoom1Door || nearRoom2Door || inSideRoomPosZ
-            ? MANSION_Z + (lx <= -7.7 ? 11.1 : 10.5)
-            : MANSION_Z + 5.0;
-        const minZ = nearRoom3Door || inSideRoomNegZ ? MANSION_Z - 11.8 : MANSION_Z - 5.0;
+          : inPujaRoom
+            ? MANSION_Z - 0.55
+            : nearRoom1Door || nearRoom2Door || inSideRoomPosZ
+              ? MANSION_Z + (lx <= -7.7 ? 11.1 : 10.5)
+              : MANSION_Z + 5.0;
+        const minZ = inPujaRoom
+          ? MANSION_Z - 4.7
+          : nearRoom3Door || inSideRoomNegZ
+            ? MANSION_Z - 11.8
+            : MANSION_Z - 5.0;
         this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
       }
     } else {

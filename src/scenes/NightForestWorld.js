@@ -44,6 +44,7 @@ export class NightForestWorld {
     this.upperSconceLights = [];
     this.sconceBulbMat = null;
     this.kitchenLights = [];
+    this.pujaLights = [];
     this.upperInnerLight = null;
     this.upperInnerBulbMat = null;
     this.upperInnerLightOn = false;
@@ -3079,11 +3080,229 @@ export class NightForestWorld {
     stAmbient.position.set(-13.5, roomCeilY - 1.0, -9.2);
     hall.add(stAmbient);
 
-    // --- ROOM 4 (Back wall: x: -24.0 to -19.0, z: -5.2 to +0.5) ---
-    makeRoomBox(-24.0, -19.0, -5.2, 0.5, 'xMax');
-    const r4Table = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.82, 1.1), woodMat);
-    r4Table.position.set(-21.8, floorY + 0.41, -2.5);
-    hall.add(r4Table);
+    // --- ROOM 4: HAUNTED PUJA ROOM (Back wall: x: -24.5 to -19.0, z: -5.2 to +0.2) ---
+    // Centered at z = -2.5 matching the doorway behind the staircase
+    const pujaTexLoader = new THREE.TextureLoader();
+    const pujaWallTex = pujaTexLoader.load('/assets/puja_stone_wall.jpg');
+    pujaWallTex.wrapS = THREE.RepeatWrapping;
+    pujaWallTex.wrapT = THREE.RepeatWrapping;
+    pujaWallTex.repeat.set(2.5, 1.5);
+    const pujaWallMat = new THREE.MeshStandardMaterial({ map: pujaWallTex, roughness: 0.92 });
+    const pujaFloorMat = new THREE.MeshStandardMaterial({ color: 0x201c18, roughness: 0.45, metalness: 0.08 });
+    const pujaBeamMat = new THREE.MeshStandardMaterial({ color: 0x1d120b, roughness: 0.85 });
+
+    // Custom room shell for Puja Room
+    const pCeilY = floorY + 3.65;
+    const pWallH = pCeilY - floorY;
+    const pFloor = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.4), pujaFloorMat);
+    pFloor.rotation.x = -Math.PI / 2;
+    pFloor.position.set(-21.75, floorY, -2.5);
+    hall.add(pFloor);
+    const pCeil = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.4), pujaBeamMat);
+    pCeil.rotation.x = Math.PI / 2;
+    pCeil.position.set(-21.75, pCeilY, -2.5);
+    hall.add(pCeil);
+    for (let bx = -24.0; bx <= -19.5; bx += 1.1) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 5.4), pujaBeamMat);
+      beam.position.set(bx, pCeilY - 0.1, -2.5);
+      hall.add(beam);
+    }
+    const pBack = new THREE.Mesh(new THREE.PlaneGeometry(5.4, pWallH), pujaWallMat);
+    pBack.rotation.y = Math.PI / 2;
+    pBack.position.set(-24.5, floorY + pWallH * 0.5, -2.5);
+    hall.add(pBack);
+    const pLeft = new THREE.Mesh(new THREE.PlaneGeometry(5.5, pWallH), pujaWallMat);
+    pLeft.position.set(-21.75, floorY + pWallH * 0.5, -5.2);
+    hall.add(pLeft);
+    const pRight = new THREE.Mesh(new THREE.PlaneGeometry(5.5, pWallH), pujaWallMat);
+    pRight.rotation.y = Math.PI;
+    pRight.position.set(-21.75, floorY + pWallH * 0.5, 0.2);
+    hall.add(pRight);
+    // Front wall around doorway (-19.0, z: -2.5)
+    for (const [z0, z1] of [[-5.2, -3.3], [-1.7, 0.2]]) {
+      const seg = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, pWallH), pujaWallMat);
+      seg.rotation.y = -Math.PI / 2;
+      seg.position.set(-19.02, floorY + pWallH * 0.5, (z0 + z1) * 0.5);
+      hall.add(seg);
+    }
+
+    // Woven Floor Mat with Red Border leading to the Altar
+    const matCanvas = document.createElement('canvas');
+    matCanvas.width = 256;
+    matCanvas.height = 128;
+    const mCtx = matCanvas.getContext('2d');
+    mCtx.fillStyle = '#6d1b18';
+    mCtx.fillRect(0, 0, 256, 128);
+    mCtx.fillStyle = '#8b7755';
+    mCtx.fillRect(10, 10, 236, 108);
+    mCtx.strokeStyle = 'rgba(65, 50, 32, 0.45)';
+    for (let y = 12; y < 118; y += 4) {
+      mCtx.beginPath();
+      mCtx.moveTo(10, y);
+      mCtx.lineTo(246, y);
+      mCtx.stroke();
+    }
+    const matTex = new THREE.CanvasTexture(matCanvas);
+    const pujaMat = new THREE.Mesh(
+      new THREE.BoxGeometry(3.1, 0.02, 1.55),
+      new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.94 })
+    );
+    pujaMat.position.set(-21.3, floorY + 0.01, -2.5);
+    hall.add(pujaMat);
+
+    // Photorealistic Carved Wooden Shrine & Goddess Kali Idol against back wall (x = -24.18, z = -2.5)
+    const shrineGroup = new THREE.Group();
+    shrineGroup.position.set(-24.18, floorY, -2.5);
+    const shrineWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b2112, roughness: 0.78 });
+    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0x991814, roughness: 0.85 });
+    const pujaBrassMat = new THREE.MeshStandardMaterial({ color: 0xc29338, metalness: 0.82, roughness: 0.28 });
+
+    const kaliShrineTex = pujaTexLoader.load('/assets/kali_shrine.jpg');
+    const shrineBacking = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.88, 2.52), shrineWoodMat);
+    shrineBacking.position.set(-0.08, 1.46, 0);
+    shrineGroup.add(shrineBacking);
+
+    const shrineArt = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.34, 2.68),
+      new THREE.MeshStandardMaterial({ map: kaliShrineTex, roughness: 0.65 })
+    );
+    shrineArt.rotation.y = Math.PI / 2;
+    shrineArt.position.set(0.02, 1.46, 0);
+    shrineGroup.add(shrineArt);
+
+    // 3D Altar Shelf & Side Framing Columns
+    const altarBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 2.48), shrineWoodMat);
+    altarBase.position.set(0.22, 0.42, 0);
+    shrineGroup.add(altarBase);
+    for (const cz of [-1.22, 1.22]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.88, 0.14), shrineWoodMat);
+      col.position.set(0.05, 1.46, cz);
+      shrineGroup.add(col);
+    }
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 2.64), shrineWoodMat);
+    canopy.position.set(0.08, 2.86, 0);
+    shrineGroup.add(canopy);
+
+    // Warm altar diya PointLight
+    const altarLight = new THREE.PointLight(0xff8c2b, 1.15, 7.5, 1.6);
+    altarLight.position.set(0.85, 1.55, 0);
+    this.pujaLights.push(altarLight);
+    shrineGroup.add(altarLight);
+    hall.add(shrineGroup);
+
+    // Tall Brass Standing Lamp (Pradeep) to the left of the altar
+    const lampGroup = new THREE.Group();
+    lampGroup.position.set(-23.35, floorY, -3.95);
+    const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.12, 12), pujaBrassMat);
+    lBase.position.y = 0.06;
+    lampGroup.add(lBase);
+    const lStem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.055, 1.25, 10), pujaBrassMat);
+    lStem.position.y = 0.72;
+    lampGroup.add(lStem);
+    const lBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.1, 12), pujaBrassMat);
+    lBowl.position.y = 1.36;
+    lampGroup.add(lBowl);
+    const lFlame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.035, 0.1, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffc266, emissive: 0xff9224, emissiveIntensity: 1.6 })
+    );
+    lFlame.position.y = 1.44;
+    lampGroup.add(lFlame);
+    const lampLight = new THREE.PointLight(0xff9430, 0.85, 7.5, 1.8);
+    lampLight.position.y = 1.55;
+    this.pujaLights.push(lampLight);
+    lampGroup.add(lampLight);
+    hall.add(lampGroup);
+
+    // Brass Offering Thali with red & white flowers in front of the altar
+    const thali = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.03, 16), pujaBrassMat);
+    thali.position.set(-23.05, floorY + 0.015, -2.5);
+    hall.add(thali);
+    for (let f = 0; f < 5; f++) {
+      const fl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.04, 6, 6),
+        f % 2 === 0 ? vermilionMat : new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.7 })
+      );
+      fl.position.set(-23.05 + (f - 2) * 0.04, floorY + 0.045, -2.5 + ((f % 3) - 1) * 0.05);
+      hall.add(fl);
+    }
+
+    // Antique Engraved Brass Hanging Temple Bell in front of the shrine (alpha-keyed photorealistic texture)
+    const bellGroup = new THREE.Group();
+    bellGroup.position.set(-22.5, floorY, -2.5);
+    const bChain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.15, 6), pujaBrassMat);
+    bChain.position.y = pCeilY - floorY - 0.575;
+    bellGroup.add(bChain);
+
+    const bY = pCeilY - floorY - 1.38;
+    const bellCanvas = document.createElement('canvas');
+    bellCanvas.width = 512;
+    bellCanvas.height = 512;
+    const bellTex = new THREE.CanvasTexture(bellCanvas);
+    const bellImg = new Image();
+    bellImg.onload = () => {
+      const bCtx = bellCanvas.getContext('2d');
+      bCtx.drawImage(bellImg, 0, 0, 512, 512);
+      const imgData = bCtx.getImageData(0, 0, 512, 512);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] + d[i + 1] + d[i + 2] < 30) {
+          d[i + 3] = 0;
+        }
+      }
+      bCtx.putImageData(imgData, 0, 0);
+      bellTex.needsUpdate = true;
+    };
+    bellImg.src = '/assets/temple_bell.jpg';
+
+    const bellMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 0.62),
+      new THREE.MeshBasicMaterial({
+        map: bellTex,
+        transparent: true,
+        alphaTest: 0.12,
+        side: THREE.DoubleSide,
+      })
+    );
+    bellMesh.rotation.y = Math.PI / 2;
+    bellMesh.position.y = bY;
+    bellGroup.add(bellMesh);
+    hall.add(bellGroup);
+
+    // Right-side Wooden Shelf holding Brass Pots & Potted Plant
+    const pShelf = new THREE.Group();
+    pShelf.position.set(-21.15, floorY, -0.22);
+    const shBack = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.65, 0.45), shrineWoodMat);
+    shBack.position.y = 0.825;
+    pShelf.add(shBack);
+    for (const potX of [-0.38, 0.05, 0.42]) {
+      const pot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), pujaBrassMat);
+      pot.position.set(potX, 1.76, 0);
+      pShelf.add(pot);
+    }
+    const plant = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x264b24, roughness: 0.85 })
+    );
+    plant.position.set(-0.35, 1.92, 0);
+    pShelf.add(plant);
+    hall.add(pShelf);
+
+    // Framed devotional paintings on the side walls
+    for (const wz of [-5.16, 0.16]) {
+      for (const wx of [-22.6, -20.6]) {
+        const dpFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.05), shrineWoodMat);
+        dpFrame.position.set(wx, floorY + 2.05, wz);
+        hall.add(dpFrame);
+        const dpArt = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.54, 0.78),
+          new THREE.MeshStandardMaterial({ color: 0x4d3420, roughness: 0.85 })
+        );
+        dpArt.rotation.y = wz < -2 ? 0 : Math.PI;
+        dpArt.position.set(wx, floorY + 2.05, wz + (wz < -2 ? 0.03 : -0.03));
+        hall.add(dpArt);
+      }
+    }
   }
 
   setInteriorMode(isInside) {
@@ -3232,6 +3451,9 @@ export class NightForestWorld {
 
     for (const kl of this.kitchenLights) {
       kl.intensity = 0.45 * kFactor;
+    }
+    for (const pl of this.pujaLights) {
+      pl.intensity = 0.85 * (0.82 + Math.sin(elapsedSec * 7.5 + 1.1) * 0.18);
     }
     if (this.kitchenBulbMat) {
       this.kitchenBulbMat.emissiveIntensity = 0.35 * kFactor;
