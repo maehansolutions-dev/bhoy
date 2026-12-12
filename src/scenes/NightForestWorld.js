@@ -3343,15 +3343,41 @@ export class NightForestWorld {
       drGroup.add(drBack);
 
       // Small items visible when drawer slides open
-      const cloth = new THREE.Mesh(
-        new THREE.BoxGeometry(0.38, 0.03, 0.26),
-        dIdx === 0 ? vermilionMat : pujaBrassMat
-      );
-      cloth.position.set(-0.26 + dIdx * 0.22, -0.075, -0.04);
-      drGroup.add(cloth);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.045, 10), pujaBrassMat);
-      bowl.position.set(0.28 - dIdx * 0.18, -0.065, -0.06);
-      drGroup.add(bowl);
+      if (dIdx === 1) {
+        // 2nd Drawer (opens with key 2): Velvet pad + Golden Sun Medallion Amulet
+        const velvetPad = new THREE.Mesh(
+          new THREE.BoxGeometry(0.46, 0.018, 0.34),
+          new THREE.MeshStandardMaterial({ color: 0x260909, roughness: 0.96 })
+        );
+        velvetPad.position.set(0, -0.082, -0.07);
+        drGroup.add(velvetPad);
+
+        const amuletTex = pujaTexLoader.load('/assets/puja_amulet.png');
+        const amuletMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.32, 0.34),
+          new THREE.MeshStandardMaterial({
+            map: amuletTex,
+            transparent: true,
+            alphaTest: 0.1,
+            roughness: 0.38,
+            metalness: 0.42,
+          })
+        );
+        amuletMesh.rotation.x = -Math.PI / 2;
+        amuletMesh.rotation.z = Math.PI;
+        amuletMesh.position.set(0, -0.071, -0.07);
+        drGroup.add(amuletMesh);
+      } else {
+        const cloth = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, 0.03, 0.26),
+          dIdx === 0 ? vermilionMat : pujaBrassMat
+        );
+        cloth.position.set(-0.26 + dIdx * 0.22, -0.075, -0.04);
+        drGroup.add(cloth);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.045, 10), pujaBrassMat);
+        bowl.position.set(0.28 - dIdx * 0.18, -0.065, -0.06);
+        drGroup.add(bowl);
+      }
 
       pShelf.add(drGroup);
       this.pujaDrawers.push({ group: drGroup, open: false, progress: 0 });
