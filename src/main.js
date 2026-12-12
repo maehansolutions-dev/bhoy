@@ -252,12 +252,13 @@ class HorrorGame {
 
     this.controls.onToggleDrawer = (drawerIndex) => {
       if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
-      if (this.interiorFloorY >= 3.5) return;
-      const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
-      const lx = this.playerPos.x - mansionBaseX;
-      const lz = this.playerPos.z - MANSION_Z;
-      if (Math.hypot(lx - -21.15, lz - -0.18) < 2.6) {
-        this.world.togglePujaDrawer(drawerIndex);
+      const shelf = this.world.getNearestDrawerShelf(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (shelf) {
+        this.world.toggleShelfDrawer(shelf, drawerIndex);
       }
     };
 
@@ -708,10 +709,7 @@ class HorrorGame {
           this.hudObjective.textContent = this.world.studyCupboardOpen
             ? 'Press O to close the cupboard'
             : 'Press O to open the cupboard';
-        } else if (
-          this.interiorFloorY < 3.5 &&
-          Math.hypot(this.playerPos.x - mansionBaseX - -21.15, this.playerPos.z - MANSION_Z - -0.18) < 2.6
-        ) {
+        } else if (this.world.getNearestDrawerShelf(this.playerPos.x, this.playerPos.z, this.interiorFloorY)) {
           this.hudObjective.textContent = 'Press 1, 2, or 3 to open/close the 3 shelf drawers';
         } else if (
           this.interiorFloorY < 3.5 &&

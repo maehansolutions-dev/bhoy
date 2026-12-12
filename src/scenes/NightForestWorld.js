@@ -49,6 +49,7 @@ export class NightForestWorld {
     this.pujaBellAngle = 0;
     this.pujaBellVel = 0;
     this.pujaDrawers = [];
+    this.shelfInstances = [];
     this.studyCupboardOpen = false;
     this.studyCupboardProgress = 0;
     this.studyLeftDoorPivot = null;
@@ -1537,6 +1538,18 @@ export class NightForestWorld {
         bal.position.set(1.98, topY + 0.47, side * ez);
         stairGroup.add(bal);
       }
+
+      // Close the open upper-gallery edge overlooking the kitchen (z = +5.48, x: 0.2 -> 2.0)
+      if (side === 1) {
+        const kitchenOverlookRail = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.09, 0.1), treadMat);
+        kitchenOverlookRail.position.set(1.1, topY + 0.96, 5.46);
+        stairGroup.add(kitchenOverlookRail);
+        for (let kx = 0.35; kx <= 1.85; kx += 0.37) {
+          const kBal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
+          kBal.position.set(kx, topY + 0.47, 5.46);
+          stairGroup.add(kBal);
+        }
+      }
     }
 
     // Back gallery railing along x = -16.12 overlooking the center split staircase
@@ -2556,51 +2569,275 @@ export class NightForestWorld {
 
     hall.add(winGroup);
 
-    // Toys laid across the floor of Room 1
-    const toyColors = [0x8f2d2d, 0x2b5770, 0x8f722d, 0x2f5e36];
-    const blockPositions = [
-      [-5.6, 7.2],
-      [-5.35, 7.35],
-      [-5.5, 7.55],
-      [-4.6, 8.6],
-      [-6.1, 8.1],
-    ];
-    blockPositions.forEach(([tx, tz], idx) => {
-      const blk = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.18, 0.18),
-        new THREE.MeshStandardMaterial({ color: toyColors[idx % toyColors.length], roughness: 0.85 })
-      );
-      blk.position.set(tx, floorY + 0.09, tz);
-      blk.rotation.y = idx * 0.7;
-      hall.add(blk);
-    });
-
-    // Small wooden toy cart on the floor
-    const toyCart = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.18, 0.28),
-      new THREE.MeshStandardMaterial({ color: 0x6b2c22, roughness: 0.85 })
+    // Worn antique Victorian/colonial nursery rug on the floor of Room 1
+    const r1TexLoader = new THREE.TextureLoader();
+    const nurseryRugTex = r1TexLoader.load('/assets/room1_rug.jpg');
+    const nurseryRug = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.55, 2.05),
+      new THREE.MeshStandardMaterial({
+        map: nurseryRugTex,
+        roughness: 0.96,
+        metalness: 0.02,
+      })
     );
-    toyCart.position.set(-4.8, floorY + 0.11, 7.6);
-    toyCart.rotation.y = 0.45;
-    hall.add(toyCart);
+    nurseryRug.rotation.x = -Math.PI / 2;
+    nurseryRug.rotation.z = 0.03;
+    nurseryRug.position.set(-5.75, floorY + 0.008, 8.05);
+    hall.add(nurseryRug);
 
-    // Creepy vintage doll sitting on the floor near the bed
+    // 1. Authentic Creepy Antique Cracked Porcelain Doll sitting on the rug
+    const dollCanvas = document.createElement('canvas');
+    const dollTex = new THREE.CanvasTexture(dollCanvas);
+    dollTex.colorSpace = THREE.SRGBColorSpace;
+    const dollImg = new Image();
+    dollImg.onload = () => {
+      dollCanvas.width = dollImg.width;
+      dollCanvas.height = dollImg.height;
+      const dctx = dollCanvas.getContext('2d');
+      dctx.drawImage(dollImg, 0, 0);
+      const imgData = dctx.getImageData(0, 0, dollCanvas.width, dollCanvas.height);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const minC = Math.min(r, g, b);
+        if (minC > 240) {
+          data[i + 3] = 0;
+        } else if (minC > 218) {
+          data[i + 3] = Math.round(((240 - minC) / 22) * 255);
+        }
+      }
+      dctx.putImageData(imgData, 0, 0);
+      dollTex.needsUpdate = true;
+    };
+    dollImg.src = '/assets/toy_doll.png';
+
     const dollGroup = new THREE.Group();
-    dollGroup.position.set(-5.7, floorY, 8.8);
-    dollGroup.rotation.y = -0.5;
-    const dollDress = new THREE.Mesh(
-      new THREE.ConeGeometry(0.16, 0.34, 10),
-      new THREE.MeshStandardMaterial({ color: 0x523c42, roughness: 0.9 })
+    dollGroup.position.set(-5.95, floorY + 0.01, 8.75);
+    dollGroup.rotation.y = 0.35;
+
+    const dollShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.28, 16),
+      new THREE.MeshBasicMaterial({ color: 0x050403, transparent: true, opacity: 0.55 })
     );
-    dollDress.position.y = 0.17;
-    dollGroup.add(dollDress);
-    const dollHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 10, 10),
-      new THREE.MeshStandardMaterial({ color: 0xb09f8c, roughness: 0.8 })
-    );
-    dollHead.position.y = 0.4;
-    dollGroup.add(dollHead);
+    dollShadow.rotation.x = -Math.PI / 2;
+    dollShadow.position.y = 0.004;
+    dollGroup.add(dollShadow);
+
+    const dollMat = new THREE.MeshStandardMaterial({
+      map: dollTex,
+      transparent: true,
+      alphaTest: 0.12,
+      roughness: 0.85,
+      side: THREE.DoubleSide,
+    });
+    // Primary front plane + subtly angled depth planes for 3D presence from side angles
+    const dollFront = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.48), dollMat);
+    dollFront.position.set(0, 0.24, 0);
+    dollGroup.add(dollFront);
+
+    const dollDepth = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.47), dollMat);
+    dollDepth.position.set(0, 0.235, -0.025);
+    dollDepth.rotation.y = 0.42;
+    dollGroup.add(dollDepth);
     hall.add(dollGroup);
+
+    // 2. Authentic 3D Vintage Painted Wooden Pull-Along Horse on Wheels
+    const horseWoodTex = r1TexLoader.load('/assets/toy_horse_tex.jpg');
+    horseWoodTex.colorSpace = THREE.SRGBColorSpace;
+    horseWoodTex.wrapS = THREE.RepeatWrapping;
+    horseWoodTex.wrapT = THREE.RepeatWrapping;
+    horseWoodTex.repeat.set(2, 2);
+
+    const horseGroup = new THREE.Group();
+    horseGroup.position.set(-5.18, floorY + 0.01, 7.55);
+    horseGroup.rotation.y = -0.68;
+
+    const horseBodyMat = new THREE.MeshStandardMaterial({
+      map: horseWoodTex,
+      roughness: 0.78,
+      metalness: 0.04,
+    });
+    const horseRedWoodMat = new THREE.MeshStandardMaterial({ color: 0x6e231c, roughness: 0.84 });
+    const horseSaddleMat = new THREE.MeshStandardMaterial({ color: 0x253b27, roughness: 0.88 });
+    const horseTrimMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.86 });
+    const juteRopeMat = new THREE.MeshStandardMaterial({ color: 0x876c45, roughness: 0.96 });
+
+    // Wheeled red wooden cart base
+    const cartBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.042, 0.2), horseRedWoodMat);
+    cartBase.position.set(0, 0.075, 0);
+    horseGroup.add(cartBase);
+
+    // 4 3D wooden wheels with protruding hubs
+    for (const [wx, wz] of [
+      [-0.14, 0.115],
+      [0.14, 0.115],
+      [-0.14, -0.115],
+      [0.14, -0.115],
+    ]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.028, 16), horseRedWoodMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(wx, 0.068, wz);
+      horseGroup.add(wheel);
+
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.044, 10), horseTrimMat);
+      hub.rotation.x = Math.PI / 2;
+      hub.position.set(wx, 0.068, wz);
+      horseGroup.add(hub);
+    }
+
+    // Carved 3D folk-art horse silhouette extruded from side profile
+    const hShape = new THREE.Shape();
+    hShape.moveTo(-0.14, 0.0);     // Back hoof
+    hShape.lineTo(-0.11, 0.11);    // Back leg inner
+    hShape.lineTo(-0.04, 0.14);    // Belly back
+    hShape.lineTo(0.05, 0.14);     // Belly front
+    hShape.lineTo(0.09, 0.0);      // Front hoof back
+    hShape.lineTo(0.135, 0.0);     // Front hoof front
+    hShape.lineTo(0.105, 0.18);    // Chest
+    hShape.lineTo(0.14, 0.28);     // Throat
+    hShape.lineTo(0.195, 0.265);   // Snout bottom
+    hShape.lineTo(0.21, 0.295);    // Nose
+    hShape.lineTo(0.155, 0.35);    // Forehead
+    hShape.lineTo(0.145, 0.395);   // Ear tip
+    hShape.lineTo(0.115, 0.365);   // Crown
+    hShape.lineTo(0.04, 0.235);    // Mane / neck base
+    hShape.lineTo(-0.09, 0.23);    // Back / saddle area
+    hShape.lineTo(-0.155, 0.18);   // Rump
+    hShape.lineTo(-0.175, 0.0);    // Back leg outer
+    hShape.closePath();
+
+    const horseCarvedGeo = new THREE.ExtrudeGeometry(hShape, {
+      depth: 0.088,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.01,
+      bevelSegments: 2,
+    });
+    horseCarvedGeo.translate(0, 0, -0.044);
+    const horseCarved = new THREE.Mesh(horseCarvedGeo, horseBodyMat);
+    horseCarved.position.set(0, 0.095, 0);
+    horseGroup.add(horseCarved);
+
+    // Painted saddle, carved mane, wooden tail & bridle
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.118), horseSaddleMat);
+    saddle.position.set(-0.025, 0.325, 0);
+    horseGroup.add(saddle);
+
+    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.16, 0.026), horseTrimMat);
+    mane.position.set(0.082, 0.39, 0);
+    mane.rotation.z = 0.56;
+    horseGroup.add(mane);
+
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 0.13, 8), horseTrimMat);
+    tail.position.set(-0.175, 0.23, 0);
+    tail.rotation.z = -0.35;
+    horseGroup.add(tail);
+
+    const bridle = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.006, 6, 12), horseRedWoodMat);
+    bridle.position.set(0.18, 0.385, 0);
+    bridle.rotation.y = Math.PI / 2;
+    horseGroup.add(bridle);
+
+    // Pull-along twisted jute rope resting on the floor
+    const horseRopeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.21, 0.075, 0),
+      new THREE.Vector3(0.32, 0.02, 0.04),
+      new THREE.Vector3(0.43, 0.012, -0.03),
+      new THREE.Vector3(0.38, 0.012, -0.11),
+    ]);
+    const horseRope = new THREE.Mesh(new THREE.TubeGeometry(horseRopeCurve, 16, 0.009, 6, false), juteRopeMat);
+    horseGroup.add(horseRope);
+    hall.add(horseGroup);
+
+    // 3. Authentic 3D Vintage Chipped Wooden Spinning Top (Lattu) with Coiled Jute Rope
+    const topTex = r1TexLoader.load('/assets/toy_top_tex.jpg');
+    topTex.colorSpace = THREE.SRGBColorSpace;
+
+    const topGroup = new THREE.Group();
+    topGroup.position.set(-5.92, floorY + 0.01, 7.32);
+    topGroup.rotation.y = 0.55;
+
+    // 3D LatheGeometry profile of a classic Indian wooden lattu
+    const lattuPoints = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.014, 0.035),
+      new THREE.Vector2(0.056, 0.095),
+      new THREE.Vector2(0.088, 0.145),
+      new THREE.Vector2(0.092, 0.175),
+      new THREE.Vector2(0.074, 0.205),
+      new THREE.Vector2(0.028, 0.225),
+      new THREE.Vector2(0.022, 0.26),
+      new THREE.Vector2(0.03, 0.275),
+      new THREE.Vector2(0.0, 0.28),
+    ];
+    const lattuBody = new THREE.Mesh(
+      new THREE.LatheGeometry(lattuPoints, 24),
+      new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.72, metalness: 0.05 })
+    );
+    // Iron spinning tip at the bottom
+    const lattuTip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.014, 0.04, 12),
+      new THREE.MeshStandardMaterial({ color: 0x3b3834, metalness: 0.82, roughness: 0.32 })
+    );
+    lattuTip.rotation.x = Math.PI;
+    lattuTip.position.y = -0.015;
+
+    const lattuPivot = new THREE.Group();
+    lattuPivot.add(lattuBody);
+    lattuPivot.add(lattuTip);
+    lattuPivot.rotation.z = 1.18;
+    lattuPivot.position.set(-0.08, 0.085, 0);
+    topGroup.add(lattuPivot);
+
+    // Coiled jute rope wrapped around the neck & resting on the rug
+    const topRopeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.02, 0.095, 0.02),
+      new THREE.Vector3(0.05, 0.03, 0.04),
+      new THREE.Vector3(0.14, 0.012, 0.08),
+      new THREE.Vector3(0.22, 0.012, 0.02),
+      new THREE.Vector3(0.19, 0.012, -0.07),
+      new THREE.Vector3(0.11, 0.012, -0.05),
+      new THREE.Vector3(0.15, 0.018, 0.03),
+    ]);
+    const topRope = new THREE.Mesh(new THREE.TubeGeometry(topRopeCurve, 24, 0.0085, 6, false), juteRopeMat);
+    topGroup.add(topRope);
+    hall.add(topGroup);
+
+    // Authentic Room 1 Details: Weathered colonial bedside nightstand with burnt candle stub
+    const nightstand = new THREE.Group();
+    nightstand.position.set(-5.68, floorY, 10.28);
+    const nsBody = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.44), woodMat);
+    nsBody.position.y = 0.34;
+    nightstand.add(nsBody);
+    const nsTop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.04, 0.5), trimCaseMat);
+    nsTop.position.y = 0.66;
+    nightstand.add(nsTop);
+    const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.055, 0.02, 12), brassMat);
+    saucer.position.y = 0.69;
+    nightstand.add(saucer);
+    const candleStub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.024, 0.028, 0.11, 10),
+      new THREE.MeshStandardMaterial({ color: 0xc9be9e, roughness: 0.78 })
+    );
+    candleStub.position.y = 0.75;
+    nightstand.add(candleStub);
+    hall.add(nightstand);
+
+    // A couple of dusty fallen storybooks near the bookcase
+    for (const [bx, bz, brot, bcol] of [
+      [-6.55, 9.85, 0.42, 0x5c1d1d],
+      [-6.42, 9.72, -0.35, 0x2c2440],
+    ]) {
+      const fallenBook = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.045, 0.18),
+        new THREE.MeshStandardMaterial({ color: bcol, roughness: 0.9 })
+      );
+      fallenBook.position.set(bx, floorY + 0.03, bz);
+      fallenBook.rotation.y = brot;
+      hall.add(fallenBook);
+    }
 
     const r1Light = new THREE.PointLight(0x8899bb, 0.65, 9, 1.8);
     r1Light.position.set(-5.3, floorY + 3.2, 8.5);
@@ -3502,14 +3739,98 @@ export class NightForestWorld {
     bellGroup.add(bellMesh);
     hall.add(bellGroup);
 
-    // Realistic Antique 3-Tier Sliding-Drawer Puja Cabinet on the left/right side wall
+    // Fixed Puja Room Shelf (with the golden sun medallion amulet in Drawer 2)
+    this.shelfInstances = [];
+    const pujaShelf = this._createThreeDrawerShelf({ hasAmulet: true, texLoader: pujaTexLoader });
+    pujaShelf.group.position.set(-21.15, floorY, -0.18);
+    hall.add(pujaShelf.group);
+    this.pujaDrawers = pujaShelf.drawers;
+    this.shelfInstances.push({
+      localX: -21.15,
+      localY: floorY,
+      localZ: -0.18,
+      drawers: pujaShelf.drawers,
+    });
+
+    // Fixed 3-drawer shelves in the requested locations (all openable via keys 1, 2, 3)
+    const topY = floorY + 3.74;
+    const clockX = this.clockObject ? this.clockObject.position.x + 0.1 : 4.65;
+    const clockZ = this.clockObject ? this.clockObject.position.z - 1.5 : -3.8;
+    const extraShelfSpots = [
+      // 1. Opening between Room 1 & Room 2 doors on the ground-floor left wall
+      { x: -7.5, y: floorY, z: 5.18, rotY: 0 },
+      // 2. Empty space beside the bed & nightstand in Room 2 (Master Bedroom)
+      { x: -15.05, y: floorY, z: 6.35, rotY: -Math.PI / 2 },
+      // 3. Just beside the Grandfather Clock near the front entrance
+      { x: clockX, y: floorY, z: clockZ, rotY: Math.PI / 2 },
+      // 4. Upper Floor Balcony Railing End (back against endCapRail, facing down the gallery)
+      { x: 1.62, y: topY, z: 4.4, rotY: Math.PI / 2 },
+    ];
+    const extraDrawerSlots = [];
+    for (const spot of extraShelfSpots) {
+      const extraShelf = this._createThreeDrawerShelf({
+        hasAmulet: false,
+        skipDefaultProps: true,
+        texLoader: pujaTexLoader,
+      });
+      extraShelf.group.position.set(spot.x, spot.y, spot.z);
+      extraShelf.group.rotation.y = spot.rotY;
+      hall.add(extraShelf.group);
+      this.shelfInstances.push({
+        localX: spot.x,
+        localY: spot.y,
+        localZ: spot.z,
+        drawers: extraShelf.drawers,
+      });
+      for (const d of extraShelf.drawers) {
+        extraDrawerSlots.push(d.group);
+      }
+    }
+
+    // Shuffle all 12 non-Puja drawer slots and place the 4 realistic artifacts randomly
+    for (let i = extraDrawerSlots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [extraDrawerSlots[i], extraDrawerSlots[j]] = [extraDrawerSlots[j], extraDrawerSlots[i]];
+    }
+    const ritualArtifacts = [
+      this._createRitualAshBowlArtifact(pujaTexLoader),
+      this._createBronzeLighterArtifact(pujaTexLoader),
+      this._createCarvedSindoorBoxArtifact(pujaTexLoader),
+      this._createPuppetCrossArtifact(),
+    ];
+    ritualArtifacts.forEach((art, idx) => {
+      const targetDrawer = extraDrawerSlots[idx];
+      if (targetDrawer) {
+        art.position.set(0, -0.09, -0.05);
+        targetDrawer.add(art);
+      }
+    });
+
+    // Framed devotional paintings on the side walls
+    for (const wz of [-5.16, 0.16]) {
+      for (const wx of [-22.6, -20.6]) {
+        const dpFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.05), shrineWoodMat);
+        dpFrame.position.set(wx, floorY + 2.05, wz);
+        hall.add(dpFrame);
+        const dpArt = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.54, 0.78),
+          new THREE.MeshStandardMaterial({ color: 0x4d3420, roughness: 0.85 })
+        );
+        dpArt.rotation.y = wz < -2 ? 0 : Math.PI;
+        dpArt.position.set(wx, floorY + 2.05, wz + (wz < -2 ? 0.03 : -0.03));
+        hall.add(dpArt);
+      }
+    }
+  }
+
+  _createThreeDrawerShelf({ hasAmulet = false, skipDefaultProps = false, texLoader = null } = {}) {
     const pShelf = new THREE.Group();
-    pShelf.position.set(-21.15, floorY, -0.18);
     const teakMat = new THREE.MeshStandardMaterial({ color: 0x3a2011, roughness: 0.72 });
     const teakTrimMat = new THREE.MeshStandardMaterial({ color: 0x261308, roughness: 0.8 });
     const drawerInsideMat = new THREE.MeshStandardMaterial({ color: 0x1a0e07, roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc29338, metalness: 0.82, roughness: 0.28 });
+    const vermilionMat = new THREE.MeshStandardMaterial({ color: 0x991814, roughness: 0.85 });
 
-    // Cabinet outer carcass (left, right, back, top, bottom, dividers)
     for (const sx of [-0.7, 0.7]) {
       const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.12, 0.54), teakMat);
       sidePanel.position.set(sx, 0.64, 0);
@@ -3530,8 +3851,7 @@ export class NightForestWorld {
     cabTopTrim.position.set(0, 1.16, 0);
     pShelf.add(cabTopTrim);
 
-    // 3 Sliding Drawers (Top = 0, Middle = 1, Bottom = 2)
-    this.pujaDrawers = [];
+    const drawers = [];
     const drawerHeights = [0.97, 0.64, 0.31];
     for (let dIdx = 0; dIdx < 3; dIdx++) {
       const dy = drawerHeights[dIdx];
@@ -3547,12 +3867,11 @@ export class NightForestWorld {
       const drBevel = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.17, 0.025), teakTrimMat);
       drBevel.position.set(0, 0, -0.265);
       drGroup.add(drBevel);
-      const drHandle = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 12, Math.PI), pujaBrassMat);
+      const drHandle = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 12, Math.PI), brassMat);
       drHandle.rotation.x = Math.PI;
       drHandle.position.set(0, 0, -0.28);
       drGroup.add(drHandle);
 
-      // Drawer box interior + sides + antique Puja items inside
       const drBottom = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.02, 0.44), drawerInsideMat);
       drBottom.position.set(0, -0.1, -0.01);
       drGroup.add(drBottom);
@@ -3565,9 +3884,7 @@ export class NightForestWorld {
       drBack.position.set(0, -0.01, 0.2);
       drGroup.add(drBack);
 
-      // Small items visible when drawer slides open
-      if (dIdx === 1) {
-        // 2nd Drawer (opens with key 2): Velvet pad + Golden Sun Medallion Amulet
+      if (hasAmulet && dIdx === 1 && texLoader) {
         const velvetPad = new THREE.Mesh(
           new THREE.BoxGeometry(0.46, 0.018, 0.34),
           new THREE.MeshStandardMaterial({ color: 0x260909, roughness: 0.96 })
@@ -3575,7 +3892,7 @@ export class NightForestWorld {
         velvetPad.position.set(0, -0.082, -0.07);
         drGroup.add(velvetPad);
 
-        const amuletTex = pujaTexLoader.load('/assets/puja_amulet.png');
+        const amuletTex = texLoader.load('/assets/puja_amulet.png');
         const amuletMesh = new THREE.Mesh(
           new THREE.PlaneGeometry(0.32, 0.34),
           new THREE.MeshStandardMaterial({
@@ -3590,23 +3907,22 @@ export class NightForestWorld {
         amuletMesh.rotation.z = Math.PI;
         amuletMesh.position.set(0, -0.071, -0.07);
         drGroup.add(amuletMesh);
-      } else {
+      } else if (!skipDefaultProps) {
         const cloth = new THREE.Mesh(
           new THREE.BoxGeometry(0.38, 0.03, 0.26),
-          dIdx === 0 ? vermilionMat : pujaBrassMat
+          dIdx === 0 ? vermilionMat : brassMat
         );
         cloth.position.set(-0.26 + dIdx * 0.22, -0.075, -0.04);
         drGroup.add(cloth);
-        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.045, 10), pujaBrassMat);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.045, 10), brassMat);
         bowl.position.set(0.28 - dIdx * 0.18, -0.065, -0.06);
         drGroup.add(bowl);
       }
 
       pShelf.add(drGroup);
-      this.pujaDrawers.push({ group: drGroup, open: false, progress: 0 });
+      drawers.push({ group: drGroup, open: false, progress: 0 });
     }
 
-    // Lathe-sculpted Brass Kalash Pots on top of the shelf
     const kalashPts = [
       new THREE.Vector2(0.045, 0),
       new THREE.Vector2(0.095, 0.05),
@@ -3616,12 +3932,11 @@ export class NightForestWorld {
     ];
     const kalashGeo = new THREE.LatheGeometry(kalashPts, 16);
     for (const potX of [-0.08, 0.24, 0.52]) {
-      const pot = new THREE.Mesh(kalashGeo, pujaBrassMat);
+      const pot = new THREE.Mesh(kalashGeo, brassMat);
       pot.position.set(potX, 1.255, 0);
       pShelf.add(pot);
     }
 
-    // Potted Tulsi Plant on top left
     const tPot = new THREE.Mesh(
       new THREE.CylinderGeometry(0.11, 0.075, 0.16, 12),
       new THREE.MeshStandardMaterial({ color: 0x6b3522, roughness: 0.85 })
@@ -3636,23 +3951,197 @@ export class NightForestWorld {
       leaf.position.set(-0.46 + Math.cos(ang) * 0.07, 1.44 + (l % 2) * 0.05, Math.sin(ang) * 0.07);
       pShelf.add(leaf);
     }
-    hall.add(pShelf);
 
-    // Framed devotional paintings on the side walls
-    for (const wz of [-5.16, 0.16]) {
-      for (const wx of [-22.6, -20.6]) {
-        const dpFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.05), shrineWoodMat);
-        dpFrame.position.set(wx, floorY + 2.05, wz);
-        hall.add(dpFrame);
-        const dpArt = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.54, 0.78),
-          new THREE.MeshStandardMaterial({ color: 0x4d3420, roughness: 0.85 })
-        );
-        dpArt.rotation.y = wz < -2 ? 0 : Math.PI;
-        dpArt.position.set(wx, floorY + 2.05, wz + (wz < -2 ? 0.03 : -0.03));
-        hall.add(dpArt);
-      }
+    return { group: pShelf, drawers };
+  }
+
+  _createRitualAshBowlArtifact(texLoader) {
+    const group = new THREE.Group();
+    const bronzeTex = texLoader.load('/assets/artifact_bronze_carved_tex.jpg');
+    bronzeTex.colorSpace = THREE.SRGBColorSpace;
+    const ashTex = texLoader.load('/assets/artifact_black_ash_tex.jpg');
+    ashTex.colorSpace = THREE.SRGBColorSpace;
+
+    const bowlMat = new THREE.MeshStandardMaterial({
+      map: bronzeTex,
+      metalness: 0.72,
+      roughness: 0.36,
+      side: THREE.DoubleSide,
+    });
+    const bowlPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.068, 0.0),
+      new THREE.Vector2(0.072, 0.016),
+      new THREE.Vector2(0.112, 0.042),
+      new THREE.Vector2(0.132, 0.088),
+      new THREE.Vector2(0.136, 0.115),
+      new THREE.Vector2(0.128, 0.115),
+      new THREE.Vector2(0.105, 0.048),
+      new THREE.Vector2(0.0, 0.024),
+    ];
+    const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 28), bowlMat);
+    group.add(bowl);
+
+    // Organic mound of black ritual ash inside the bowl
+    const ashPts = [
+      new THREE.Vector2(0.0, 0.122),
+      new THREE.Vector2(0.038, 0.108),
+      new THREE.Vector2(0.085, 0.095),
+      new THREE.Vector2(0.122, 0.086),
+      new THREE.Vector2(0.0, 0.086),
+    ];
+    const ashMound = new THREE.Mesh(
+      new THREE.LatheGeometry(ashPts, 24),
+      new THREE.MeshStandardMaterial({ map: ashTex, roughness: 0.98, metalness: 0.02 })
+    );
+    group.add(ashMound);
+    return group;
+  }
+
+  _createBronzeLighterArtifact(texLoader) {
+    const group = new THREE.Group();
+    const bronzeTex = texLoader.load('/assets/artifact_bronze_carved_tex.jpg');
+    bronzeTex.colorSpace = THREE.SRGBColorSpace;
+    const lighterFaceTex = texLoader.load('/assets/artifact_lighter.jpg');
+    lighterFaceTex.colorSpace = THREE.SRGBColorSpace;
+
+    // Dark velvet pad under the bronze lighter
+    const pad = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.012, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x1d0909, roughness: 0.96 })
+    );
+    pad.position.y = 0.006;
+    group.add(pad);
+
+    // 3D Antique Bronze Lighter body lying flat
+    const bronzeBodyMat = new THREE.MeshStandardMaterial({
+      map: bronzeTex,
+      metalness: 0.78,
+      roughness: 0.3,
+    });
+    const lighterBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.18), bronzeBodyMat);
+    lighterBody.position.y = 0.03;
+    group.add(lighterBody);
+
+    // Engraved Lotus Relief Face on top of the lighter
+    const faceMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.132, 0.172),
+      new THREE.MeshStandardMaterial({
+        map: lighterFaceTex,
+        metalness: 0.65,
+        roughness: 0.32,
+      })
+    );
+    faceMesh.rotation.x = -Math.PI / 2;
+    faceMesh.rotation.z = Math.PI;
+    faceMesh.position.y = 0.049;
+    group.add(faceMesh);
+
+    // Side brass hinge & lid seam
+    const hinge = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.01, 0.01, 0.032, 10),
+      new THREE.MeshStandardMaterial({ color: 0x9c742b, metalness: 0.82, roughness: 0.28 })
+    );
+    hinge.rotation.x = Math.PI / 2;
+    hinge.position.set(0.072, 0.032, -0.02);
+    group.add(hinge);
+    return group;
+  }
+
+  _createCarvedSindoorBoxArtifact(texLoader) {
+    const group = new THREE.Group();
+    const bronzeTex = texLoader.load('/assets/artifact_bronze_carved_tex.jpg');
+    bronzeTex.colorSpace = THREE.SRGBColorSpace;
+
+    const carvedMat = new THREE.MeshStandardMaterial({
+      map: bronzeTex,
+      metalness: 0.75,
+      roughness: 0.32,
+    });
+    const boxPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.078, 0.0),
+      new THREE.Vector2(0.082, 0.014),
+      new THREE.Vector2(0.118, 0.042),
+      new THREE.Vector2(0.122, 0.068),
+      new THREE.Vector2(0.105, 0.084),
+      new THREE.Vector2(0.11, 0.094),
+      new THREE.Vector2(0.088, 0.118),
+      new THREE.Vector2(0.042, 0.128),
+      new THREE.Vector2(0.022, 0.14),
+      new THREE.Vector2(0.032, 0.156),
+      new THREE.Vector2(0.016, 0.168),
+      new THREE.Vector2(0.0, 0.172),
+    ];
+    const boxMesh = new THREE.Mesh(new THREE.LatheGeometry(boxPts, 28), carvedMat);
+    group.add(boxMesh);
+
+    // Beaded rim rings & faint vermilion kumkum smudge
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xc29338, metalness: 0.85, roughness: 0.25 });
+    for (const [ry, rr] of [
+      [0.084, 0.106],
+      [0.094, 0.11],
+    ]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.0045, 8, 28), trimMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = ry;
+      group.add(ring);
     }
+    return group;
+  }
+
+  _createPuppetCrossArtifact() {
+    const group = new THREE.Group();
+    const oldWoodMat = new THREE.MeshStandardMaterial({ color: 0x472814, roughness: 0.84 });
+    const redThreadMat = new THREE.MeshStandardMaterial({ color: 0x7d1414, roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0x9c742b, metalness: 0.8, roughness: 0.35 });
+    const juteMat = new THREE.MeshStandardMaterial({ color: 0x8a6d43, roughness: 0.96 });
+
+    // Crossed weathered wooden marionette bars lying in the drawer
+    const mainBar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.028, 0.034), oldWoodMat);
+    mainBar.position.set(0, 0.018, 0);
+    mainBar.rotation.y = 0.25;
+    group.add(mainBar);
+
+    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.028, 0.26), oldWoodMat);
+    crossBar.position.set(0, 0.04, 0);
+    crossBar.rotation.y = 0.25;
+    group.add(crossBar);
+
+    // Brass hanging ring & end rivets
+    const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 8, 16), brassMat);
+    topRing.rotation.x = Math.PI / 2;
+    topRing.position.set(0, 0.056, -0.02);
+    group.add(topRing);
+
+    for (const [rx, rz] of [
+      [-0.14, 0.035],
+      [0.14, -0.035],
+      [0.025, 0.1],
+      [-0.025, -0.1],
+    ]) {
+      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 12), redThreadMat);
+      wrap.position.set(rx, 0.028, rz);
+      group.add(wrap);
+    }
+
+    // Coiled & draped knotted jute puppet strings resting inside the drawer
+    const s1 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.14, 0.02, 0.035),
+      new THREE.Vector3(-0.22, 0.01, 0.11),
+      new THREE.Vector3(-0.12, 0.01, 0.16),
+      new THREE.Vector3(0.04, 0.01, 0.12),
+    ]);
+    const s2 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.14, 0.02, -0.035),
+      new THREE.Vector3(0.24, 0.01, 0.05),
+      new THREE.Vector3(0.16, 0.01, 0.14),
+      new THREE.Vector3(0.08, 0.01, 0.08),
+    ]);
+    for (const curve of [s1, s2]) {
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.0055, 6, false), juteMat));
+    }
+    return group;
   }
 
   setInteriorMode(isInside) {
@@ -3710,6 +4199,29 @@ export class NightForestWorld {
 
   togglePujaDrawer(index) {
     const d = this.pujaDrawers[index];
+    if (!d) return null;
+    d.open = !d.open;
+    return d.open;
+  }
+
+  getNearestDrawerShelf(worldX, worldZ, floorY = 0.92) {
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    let best = null;
+    let bestDist = 2.6;
+    for (const s of this.shelfInstances) {
+      if (Math.abs(s.localY - floorY) > 1.5) continue;
+      const dist = Math.hypot(lx - s.localX, lz - s.localZ);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  toggleShelfDrawer(shelf, index) {
+    const d = shelf?.drawers?.[index];
     if (!d) return null;
     d.open = !d.open;
     return d.open;
@@ -3827,12 +4339,12 @@ export class NightForestWorld {
       if (!this.upperInnerLightOn) {
         this.upperInnerLight.intensity = 0;
         this.upperInnerBulbMat.emissiveIntensity = 0;
-      } else {
+      } else if (!skipDefaultProps) {
         this.upperInnerLightTimer += dt;
         if (this.upperInnerLightTimer < 5.0) {
           this.upperInnerLight.intensity = 0.36;
           this.upperInnerBulbMat.emissiveIntensity = 0.28;
-        } else {
+        } else if (!skipDefaultProps) {
           const sWave =
             Math.sin(elapsedSec * 6.2 + 0.5) * 0.28 +
             Math.sin(elapsedSec * 15.8 + 1.7) * 0.18;
@@ -3868,11 +4380,13 @@ export class NightForestWorld {
       this.pujaBellPivot.rotation.z = this.pujaBellAngle;
     }
 
-    for (const d of this.pujaDrawers) {
-      const target = d.open ? 1 : 0;
-      if (Math.abs(d.progress - target) > 0.002) {
-        d.progress += (target - d.progress) * Math.min(1, dt * 8.5);
-        d.group.position.z = -0.36 * d.progress;
+    for (const s of this.shelfInstances) {
+      for (const d of s.drawers) {
+        const target = d.open ? 1 : 0;
+        if (Math.abs(d.progress - target) > 0.002) {
+          d.progress += (target - d.progress) * Math.min(1, dt * 8.5);
+          d.group.position.z = -0.36 * d.progress;
+        }
       }
     }
   }
