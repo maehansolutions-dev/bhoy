@@ -28,6 +28,7 @@ export class JoystickController {
     this.onToggleSwitch = null;
     this.onRingBell = null;
     this.onToggleDrawer = null;
+    this.onToggleCupboard = null;
 
     this._bindEvents();
   }
@@ -57,6 +58,9 @@ export class JoystickController {
       }
       if (e.code === 'KeyE' && !e.repeat && this.onInteract) {
         this.onInteract();
+      }
+      if (e.code === 'KeyO' && !e.repeat && this.onToggleCupboard) {
+        this.onToggleCupboard();
       }
     });
 

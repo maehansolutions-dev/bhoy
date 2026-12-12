@@ -110,6 +110,7 @@ class HorrorGame {
     this.openedRoomCount = 0;
     this.clockChimeTriggered = false;
     this.clockChimeNoticeTimer = 0;
+    this.cupboardRevealed = false;
 
     this.lastTime = performance.now();
 
@@ -257,6 +258,22 @@ class HorrorGame {
       const lz = this.playerPos.z - MANSION_Z;
       if (Math.hypot(lx - -21.15, lz - -0.18) < 2.6) {
         this.world.togglePujaDrawer(drawerIndex);
+      }
+    };
+
+    this.controls.onToggleCupboard = () => {
+      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.interiorFloorY >= 3.5) return;
+      const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
+      const lx = this.playerPos.x - mansionBaseX;
+      const lz = this.playerPos.z - MANSION_Z;
+      if (lz < -5.0 && Math.hypot(lx - -13.9, lz - -11.0) < 6.5) {
+        const opened = this.world.toggleStudyCupboard();
+        this.audio.playDoorCreak();
+        if (opened && !this.cupboardRevealed) {
+          this.cupboardRevealed = true;
+          this.audio.playArrivalSting();
+        }
       }
     };
   }
@@ -683,6 +700,14 @@ class HorrorGame {
           this.hudObjective.textContent = this.world.upperInnerLightOn
             ? 'Press Ctrl+1 to turn off the light switch'
             : 'Press Ctrl+1 to flip the light switch';
+        } else if (
+          this.interiorFloorY < 3.5 &&
+          this.playerPos.z - MANSION_Z < -5.0 &&
+          Math.hypot(this.playerPos.x - mansionBaseX - -13.9, this.playerPos.z - MANSION_Z - -11.0) < 6.5
+        ) {
+          this.hudObjective.textContent = this.world.studyCupboardOpen
+            ? 'Press O to close the cupboard'
+            : 'Press O to open the cupboard';
         } else if (
           this.interiorFloorY < 3.5 &&
           Math.hypot(this.playerPos.x - mansionBaseX - -21.15, this.playerPos.z - MANSION_Z - -0.18) < 2.6

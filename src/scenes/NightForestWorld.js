@@ -49,6 +49,11 @@ export class NightForestWorld {
     this.pujaBellAngle = 0;
     this.pujaBellVel = 0;
     this.pujaDrawers = [];
+    this.studyCupboardOpen = false;
+    this.studyCupboardProgress = 0;
+    this.studyLeftDoorPivot = null;
+    this.studyRightDoorPivot = null;
+    this.studyCupboardLight = null;
     this.upperInnerLight = null;
     this.upperInnerBulbMat = null;
     this.upperInnerLightOn = false;
@@ -2869,37 +2874,99 @@ export class NightForestWorld {
     hall.add(moonBeam.target);
     hall.add(stWinGroup);
 
-    // 3. Massive Tall Dark-Wood Wardrobe/Armoire (x = -13.9, z = -12.05) with Paneled Doors & Antique Dolls
+    // 3. Massive Tall Dark-Wood Openable Wardrobe/Armoire (x = -13.9, z = -12.05) with Scary Puppet inside (O key)
     const wardrobe = new THREE.Group();
     wardrobe.position.set(-13.9, floorY, -12.05);
-    const wBody = new THREE.Mesh(new THREE.BoxGeometry(2.38, 2.48, 0.92), darkStudyWoodMat);
-    wBody.position.y = 1.24;
-    wardrobe.add(wBody);
+    const cupboardInnerMat = new THREE.MeshStandardMaterial({ color: 0x100a07, roughness: 0.92 });
 
-    // Recessed door panels, vertical center seam, metal handles & pinned vintage poster
-    for (const dx of [-0.56, 0.56]) {
-      const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.15, 0.04), studyWoodMat);
-      doorPanel.position.set(dx, 1.24, 0.46);
-      wardrobe.add(doorPanel);
+    // Hollow cupboard carcass (left, right, back, top, bottom, middle shelf)
+    for (const sx of [-1.14, 1.14]) {
+      const sideW = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.48, 0.92), darkStudyWoodMat);
+      sideW.position.set(sx, 1.24, 0);
+      wardrobe.add(sideW);
     }
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.38, 0.05), new THREE.MeshStandardMaterial({ color: 0x0a0705 }));
-    seam.position.set(0, 1.24, 0.46);
-    wardrobe.add(seam);
+    const backW = new THREE.Mesh(new THREE.BoxGeometry(2.38, 2.48, 0.08), cupboardInnerMat);
+    backW.position.set(0, 1.24, -0.42);
+    wardrobe.add(backW);
+    const topW = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.12, 0.92), darkStudyWoodMat);
+    topW.position.set(0, 2.42, 0);
+    wardrobe.add(topW);
+    const botW = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.16, 0.92), darkStudyWoodMat);
+    botW.position.set(0, 0.08, 0);
+    wardrobe.add(botW);
+    const midShelf = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.84), darkStudyWoodMat);
+    midShelf.position.set(0, 0.72, -0.02);
+    wardrobe.add(midShelf);
 
-    for (const hx of [-0.14, 0.14]) {
-      const wHandle = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04, 0.24, 0.06),
-        new THREE.MeshStandardMaterial({ color: 0x7c7e82, metalness: 0.7, roughness: 0.35 })
-      );
-      wHandle.position.set(hx, 1.22, 0.49);
-      wardrobe.add(wHandle);
-    }
+    // Load the main scary object: objects/indian-doll.glb seated/standing in the middle of the cupboard
+    const dollAnchor = new THREE.Group();
+    dollAnchor.position.set(0, 0.74, 0.08);
+    wardrobe.add(dollAnchor);
+    this.loader
+      .loadAsync('/objects/indian-doll.glb')
+      .then((gltf) => {
+        const doll = gltf.scene;
+        const box = new THREE.Box3().setFromObject(doll);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const targetH = 1.28;
+        const maxDim = Math.max(0.01, size.y);
+        const scale = targetH / maxDim;
+        doll.scale.setScalar(scale);
+
+        const scaledBox = new THREE.Box3().setFromObject(doll);
+        const center = new THREE.Vector3();
+        scaledBox.getCenter(center);
+        doll.position.set(-center.x, -scaledBox.min.y, -center.z);
+        dollAnchor.add(doll);
+      })
+      .catch((err) => {
+        console.warn('Could not load indian-doll.glb:', err);
+      });
+
+    // Dramatic eerie interior spotlight on the puppet (activates when cupboard opens)
+    const cupLight = new THREE.PointLight(0xd9c29c, 0, 3.6, 1.8);
+    cupLight.position.set(0, 2.18, 0.32);
+    this.studyCupboardLight = cupLight;
+    wardrobe.add(cupLight);
+
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x7c7e82, metalness: 0.7, roughness: 0.35 });
+
+    // Left Hinged Cupboard Door
+    const leftDoorPivot = new THREE.Group();
+    leftDoorPivot.position.set(-1.09, 0, 0.45);
+    this.studyLeftDoorPivot = leftDoorPivot;
+    const cupLBase = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.26, 0.05), darkStudyWoodMat);
+    cupLBase.position.set(0.54, 1.24, 0);
+    leftDoorPivot.add(cupLBase);
+    const lPanel = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.02, 0.04), studyWoodMat);
+    lPanel.position.set(0.54, 1.24, 0.02);
+    leftDoorPivot.add(lPanel);
+    const lHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.06), handleMat);
+    lHandle.position.set(0.96, 1.22, 0.045);
+    leftDoorPivot.add(lHandle);
+    wardrobe.add(leftDoorPivot);
+
+    // Right Hinged Cupboard Door (with vintage portrait pinned to it)
+    const rightDoorPivot = new THREE.Group();
+    rightDoorPivot.position.set(1.09, 0, 0.45);
+    this.studyRightDoorPivot = rightDoorPivot;
+    const rBase = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.26, 0.05), darkStudyWoodMat);
+    rBase.position.set(-0.54, 1.24, 0);
+    rightDoorPivot.add(rBase);
+    const rPanel = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.02, 0.04), studyWoodMat);
+    rPanel.position.set(-0.54, 1.24, 0.02);
+    rightDoorPivot.add(rPanel);
+    const rHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.06), handleMat);
+    rHandle.position.set(-0.96, 1.22, 0.045);
+    rightDoorPivot.add(rHandle);
     const doorPoster = new THREE.Mesh(
       new THREE.PlaneGeometry(0.42, 0.56),
       new THREE.MeshStandardMaterial({ map: pupTex, roughness: 0.9 })
     );
-    doorPoster.position.set(0.62, 1.65, 0.485);
-    wardrobe.add(doorPoster);
+    doorPoster.position.set(-0.47, 1.65, 0.048);
+    rightDoorPivot.add(doorPoster);
+    wardrobe.add(rightDoorPivot);
 
     // Framed Gothic Mansion painting above the wardrobe
     const gothPic = makeFramedArt(1.15, 1.32, studyArtTex);
@@ -3492,6 +3559,11 @@ export class NightForestWorld {
     return d.open;
   }
 
+  toggleStudyCupboard() {
+    this.studyCupboardOpen = !this.studyCupboardOpen;
+    return this.studyCupboardOpen;
+  }
+
   toggleUpperInnerLight() {
     this.upperInnerLightOn = !this.upperInnerLightOn;
     if (this.upperInnerLightOn) {
@@ -3709,6 +3781,24 @@ export class NightForestWorld {
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       d.pivot.rotation.y = d.openAngle * eased;
       if (t >= 1) d.opening = false;
+    }
+
+    const cupTarget = this.studyCupboardOpen ? 1 : 0;
+    if (Math.abs(this.studyCupboardProgress - cupTarget) > 0.001) {
+      const step = Math.min(1, dt * 3.5);
+      this.studyCupboardProgress += (cupTarget - this.studyCupboardProgress) * step;
+      if (Math.abs(this.studyCupboardProgress - cupTarget) <= 0.002) {
+        this.studyCupboardProgress = cupTarget;
+      }
+      if (this.studyLeftDoorPivot) {
+        this.studyLeftDoorPivot.rotation.y = -2.05 * this.studyCupboardProgress;
+      }
+      if (this.studyRightDoorPivot) {
+        this.studyRightDoorPivot.rotation.y = 2.05 * this.studyCupboardProgress;
+      }
+      if (this.studyCupboardLight) {
+        this.studyCupboardLight.intensity = 1.15 * this.studyCupboardProgress;
+      }
     }
   }
 
