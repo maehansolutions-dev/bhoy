@@ -464,7 +464,7 @@ class HorrorGame {
     if (insideManor) {
       const lx = this.playerPos.x - mansionBaseX;
       const lz = this.playerPos.z - MANSION_Z;
-      if (this.interiorFloorY >= 3.5) {
+      if (this.interiorFloorY >= 4.5) {
         // First-Floor U-shaped Wrap-Around Gallery bounds (stay inside railings) & open upper room
         if (lz > 5.2) {
           const inAdjoining = lx < -7.2;
@@ -473,9 +473,14 @@ class HorrorGame {
           maxX = inAdjoining && !nearInnerDoor ? mansionBaseX - 7.6 : mansionBaseX - 1.6;
         } else {
           const inWing = Math.abs(lz) >= 3.45;
+          const onStairOpening = Math.abs(lz) <= 1.05 && lx >= -14.8;
           minX = mansionBaseX - 18.4;
-          maxX = inWing ? mansionBaseX + 1.6 : mansionBaseX - 14.8;
+          maxX = inWing ? mansionBaseX + 1.6 : onStairOpening ? mansionBaseX - 10.5 : mansionBaseX - 14.8;
         }
+      } else if (this.interiorFloorY >= 3.5) {
+        // Still on the upper staircase — allow moving freely up or back down
+        minX = mansionBaseX - 18.4;
+        maxX = mansionBaseX - 10.5;
       } else if (lz > 5.2 && lx > 0) {
         // Inside Colonial Kitchen
         minX = mansionBaseX + 0.6;
@@ -507,14 +512,18 @@ class HorrorGame {
     this.playerPos.x = Math.max(minX, Math.min(maxX, this.playerPos.x));
     if (insideManor) {
       const lx = this.playerPos.x - mansionBaseX;
-      if (this.interiorFloorY >= 3.5) {
+      const lz = this.playerPos.z - MANSION_Z;
+      if (this.interiorFloorY >= 4.5) {
         let minZ = MANSION_Z - 5.0;
         const nearUpperDoor = this.world.isRoomOpen('upper_1_-4.2') && lx > -5.1 && lx < -3.3;
         const inUpperRoom = this.playerPos.z > MANSION_Z + 5.2;
         let maxZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 10.0 : MANSION_Z + 5.0;
-        if (lx > -14.6) {
-          if (this.playerPos.z >= MANSION_Z) {
-            minZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 3.65 : MANSION_Z + 3.65;
+        if (lx > -14.4) {
+          if (Math.abs(lz) <= 1.05 && lx <= -10.5) {
+            minZ = MANSION_Z - 0.95;
+            maxZ = MANSION_Z + 0.95;
+          } else if (this.playerPos.z >= MANSION_Z) {
+            minZ = MANSION_Z + 3.65;
             if (inUpperRoom && !nearUpperDoor) {
               minZ = MANSION_Z + 5.65;
             }
@@ -523,6 +532,8 @@ class HorrorGame {
           }
         }
         this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
+      } else if (this.interiorFloorY >= 3.5) {
+        this.playerPos.z = Math.max(MANSION_Z - 3.5, Math.min(MANSION_Z + 1.5, this.playerPos.z));
       } else {
         const nearKitchenArch = lx > 0.5 && lx < 6.9;
         const nearRoom1Door = this.world.isRoomOpen('room1') && lx > -6.3 && lx < -4.7;

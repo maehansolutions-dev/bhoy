@@ -1377,20 +1377,21 @@ export class NightForestWorld {
     const treadMat = new THREE.MeshStandardMaterial({ color: 0x2a1810, roughness: 0.55 });
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x16181e, metalness: 0.65, roughness: 0.4 });
 
-    const numSteps = 18;
+    const numSpiral = 15;
     const innerRailPts = [];
     const outerRailPts = [];
-    const pivotX = -15.6;
-    const pivotZ = 1.4;
+    const pivotX = -13.8;
+    const pivotZ = -2.6;
+    const stairStepsTotal = 17;
 
-    for (let i = 0; i < numSteps; i++) {
-      const t = i / (numSteps - 1);
-      const angle = t * (Math.PI * 0.85);
-      const radius = 3.1;
+    for (let i = 0; i < numSpiral; i++) {
+      const t = i / (stairStepsTotal - 1);
+      const angle = (i / (numSpiral - 1)) * (Math.PI * 0.5);
+      const radius = 2.6;
       const sx = pivotX + Math.cos(angle) * radius;
       const sz = pivotZ + Math.sin(angle) * radius;
-      const sy = floorY + i * 0.22;
-      const width = i === 0 ? 2.25 : 1.85;
+      const sy = floorY + t * 3.52;
+      const width = i === 0 ? 2.15 : 1.85;
 
       // White riser
       const riser = new THREE.Mesh(new THREE.BoxGeometry(width, 0.2, 0.42), riserMat);
@@ -1404,7 +1405,7 @@ export class NightForestWorld {
       tread.rotation.y = -angle;
       stairGroup.add(tread);
 
-      // Inner & outer rail anchor points
+      // Inner & outer rail anchor points (inside = -Z at top, outside = +Z at top)
       const dirX = Math.cos(angle);
       const dirZ = Math.sin(angle);
       const halfW = width * 0.46;
@@ -1425,6 +1426,37 @@ export class NightForestWorld {
       }
     }
 
+    // Straight top ending steps connecting the spiral cleanly into the back gallery deck (x = -14.4, z = 0)
+    for (let j = 0; j < 2; j++) {
+      const idx = numSpiral + j;
+      const t = idx / (stairStepsTotal - 1);
+      const sx = -14.08 - j * 0.34;
+      const sz = 0.0;
+      const sy = floorY + t * 3.52;
+      const width = 1.85;
+
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, width), riserMat);
+      riser.position.set(sx, sy + 0.1, sz);
+      stairGroup.add(riser);
+
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.045, width + 0.08), treadMat);
+      tread.position.set(sx, sy + 0.21, sz);
+      stairGroup.add(tread);
+
+      for (const rz of [-0.95, 0.95]) {
+        const baluster = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.85, 6), ironMat);
+        baluster.position.set(sx, sy + 0.63, rz);
+        stairGroup.add(baluster);
+      }
+      // inner (-Z) stays at -0.95, outer (+Z) stays at +0.95
+      innerRailPts.push(new THREE.Vector3(sx, sy + 1.05, -0.95));
+      outerRailPts.push(new THREE.Vector3(sx, sy + 1.05, 0.95));
+    }
+
+    // Anchor stair handrails cleanly to the gallery railing posts at x = -14.45 without crossing
+    innerRailPts.push(new THREE.Vector3(-14.45, floorY + 3.74 + 0.96, -0.95));
+    outerRailPts.push(new THREE.Vector3(-14.45, floorY + 3.74 + 0.96, 0.95));
+
     // Continuous curved dark wood handrails
     const innerCurve = new THREE.CatmullRomCurve3(innerRailPts);
     const outerCurve = new THREE.CatmullRomCurve3(outerRailPts);
@@ -1436,15 +1468,10 @@ export class NightForestWorld {
     const galWoodMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8 });
     const galTrimMat = new THREE.MeshStandardMaterial({ color: 0x1a100a, roughness: 0.86 });
 
-    // 1. Back gallery deck (x: -19.0 to -14.4, z: -5.5 to +2.75 — leaves spiral stair opening clear)
-    const backDeck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 8.25), galWoodMat);
-    backDeck.position.set(-16.7, topY - 0.13, -1.375);
+    // 1. Continuous Back Gallery Corridor (x: -19.0 to -14.4, z: -5.5 to +5.5 — unbroken end-to-end)
+    const backDeck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 11.0), galWoodMat);
+    backDeck.position.set(-16.7, topY - 0.13, 0);
     stairGroup.add(backDeck);
-
-    // Corner bridge connecting back deck to the left gallery wing inside the stair inner curve
-    const cornerBridge = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.26, 1.5), galWoodMat);
-    cornerBridge.position.set(-14.3, topY - 0.13, 2.75);
-    stairGroup.add(cornerBridge);
 
     // 2. Left & Right cantilevered gallery wings (x: -14.4 to +2.0, z: ±3.3 to ±5.5)
     const wingLen = 16.4;
@@ -1487,14 +1514,24 @@ export class NightForestWorld {
       }
     }
 
-    // Back gallery railing overlooking the hall (x = -14.45, z: -3.35 to +2.05, leaving stair entry open)
-    const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 5.4), treadMat);
-    backRail.position.set(-14.45, topY + 0.96, -0.65);
-    stairGroup.add(backRail);
-    for (let rz = -3.2; rz <= 1.9; rz += 0.38) {
-      const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
-      bal.position.set(-14.45, topY + 0.47, rz);
-      stairGroup.add(bal);
+    // Continuous back gallery railing along x = -14.45 connecting both wing railings cleanly (stair opening at z: -0.95..+0.95)
+    for (const [zStart, zEnd] of [[-3.38, -0.95], [0.95, 3.38]]) {
+      const segLen = zEnd - zStart;
+      const segCenter = (zStart + zEnd) * 0.5;
+      const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, segLen), treadMat);
+      backRail.position.set(-14.45, topY + 0.96, segCenter);
+      stairGroup.add(backRail);
+      for (let rz = zStart + 0.08; rz <= zEnd - 0.04; rz += 0.38) {
+        const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
+        bal.position.set(-14.45, topY + 0.47, rz);
+        stairGroup.add(bal);
+      }
+      // Corner & stair-entry newel post
+      for (const nz of [zStart, zEnd]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.04, 0.14), treadMat);
+        post.position.set(-14.45, topY + 0.52, nz);
+        stairGroup.add(post);
+      }
     }
 
     // Upper-floor closed colonial doors, framed paintings & dim flickering wall sconces
@@ -3060,30 +3097,37 @@ export class NightForestWorld {
     const groundY = 0.92;
     const topY = 0.92 + 3.74;
 
-    // Check curved staircase arc FIRST around (pivotX = -15.6, pivotZ = 1.4)
-    // so Sneha can both climb UP and walk back DOWN smoothly
-    const dx = lx - -15.6;
-    const dz = lz - 1.4;
-    const dist = Math.hypot(dx, dz);
-    const ang = Math.atan2(dz, dx);
+    // U-shaped First-Floor Gallery & continuous corridor (constant height, zero gaps)
+    if (currentFloorY >= 4.25) {
+      const onBackGallery = lx >= -19.0 && lx <= -14.4 && lz >= -5.5 && lz <= 5.5;
+      const onLeftWing = lx >= -14.4 && lx <= 2.0 && lz >= 3.3 && lz <= 5.5;
+      const onRightWing = lx >= -14.4 && lx <= 2.0 && lz >= -5.5 && lz <= -3.3;
+      const inUpperRoom = lx >= -12.2 && lx <= -1.2 && lz >= 5.3 && lz <= 10.5;
+      if (onBackGallery || onLeftWing || onRightWing || inUpperRoom) {
+        return topY;
+      }
+    }
 
-    if (dist >= 1.85 && dist <= 4.4 && ang >= -0.22 && ang <= Math.PI * 0.88) {
-      const t = Math.max(0, Math.min(1, ang / (Math.PI * 0.85)));
-      const stairY = groundY + t * 3.74;
+    // Straight top ending of stairs (x: -14.45 to -13.7, z: -1.1 to +1.1)
+    if (lx >= -14.45 && lx <= -13.7 && lz >= -1.1 && lz <= 1.1) {
+      const t = Math.max(0, Math.min(1, (-13.7 - lx) / 0.75));
+      const stairY = groundY + (0.85 + 0.15 * t) * 3.74;
       if (Math.abs(stairY - currentFloorY) <= 1.35) {
         return stairY;
       }
     }
 
-    // U-shaped First-Floor Gallery (only if Sneha is already high enough on the stairs/gallery)
-    if (currentFloorY >= 3.1) {
-      const onBackGallery = lx >= -19.0 && lx <= -14.4 && lz >= -5.5 && lz <= 2.95;
-      const onCornerBridge = lx >= -14.8 && lx <= -13.8 && lz >= 2.0 && lz <= 3.5;
-      const onLeftWing = lx >= -14.6 && lx <= 2.0 && lz >= 3.3 && lz <= 5.5;
-      const onRightWing = lx >= -14.6 && lx <= 2.0 && lz >= -5.5 && lz <= -3.3;
-      const inUpperRoom = lx >= -12.2 && lx <= -1.2 && lz >= 5.3 && lz <= 10.5;
-      if (onBackGallery || onCornerBridge || onLeftWing || onRightWing || inUpperRoom) {
-        return topY;
+    // Curved spiral staircase section around (pivotX = -13.8, pivotZ = -2.6)
+    const dx = lx - -13.8;
+    const dz = lz - -2.6;
+    const dist = Math.hypot(dx, dz);
+    const ang = Math.atan2(dz, dx);
+
+    if (dist >= 1.4 && dist <= 3.8 && ang >= -0.15 && ang <= Math.PI * 0.56) {
+      const t = Math.max(0, Math.min(1, ang / (Math.PI * 0.5)));
+      const stairY = groundY + t * 0.85 * 3.74;
+      if (Math.abs(stairY - currentFloorY) <= 1.35) {
+        return stairY;
       }
     }
 
