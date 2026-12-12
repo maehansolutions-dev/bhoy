@@ -3785,7 +3785,6 @@ export class NightForestWorld {
     this.shelfInstances = [];
     this.collectibleArtifacts = [];
     this.manuscriptPickups = [];
-    this.hideSpots = [];
     const pujaShelf = this._createThreeDrawerShelf({ hasAmulet: true, texLoader: pujaTexLoader });
     pujaShelf.group.position.set(-21.15, floorY, -0.18);
     hall.add(pujaShelf.group);
