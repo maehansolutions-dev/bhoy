@@ -26,6 +26,7 @@ export class JoystickController {
     this.onOpenDoor = null;
     this.onInteract = null;
     this.onToggleSwitch = null;
+    this.onRingBell = null;
 
     this._bindEvents();
   }
@@ -43,6 +44,10 @@ export class JoystickController {
       if (e.ctrlKey && (e.code === 'Digit1' || e.code === 'Numpad1') && !e.repeat) {
         e.preventDefault();
         if (this.onToggleSwitch) this.onToggleSwitch();
+      }
+      if (e.ctrlKey && (e.code === 'Digit2' || e.code === 'Numpad2') && !e.repeat) {
+        e.preventDefault();
+        if (this.onRingBell) this.onRingBell();
       }
       if (e.code === 'KeyE' && !e.repeat && this.onInteract) {
         this.onInteract();

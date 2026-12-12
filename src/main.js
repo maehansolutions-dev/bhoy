@@ -214,6 +214,18 @@ class HorrorGame {
         this.world.toggleUpperInnerLight();
       }
     };
+
+    this.controls.onRingBell = () => {
+      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.interiorFloorY >= 3.5) return;
+      const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
+      const lx = this.playerPos.x - mansionBaseX;
+      const lz = this.playerPos.z - MANSION_Z;
+      if (Math.hypot(lx - -22.5, lz - -2.5) < 3.6) {
+        this.world.ringPujaBell();
+        this.audio.playTempleBell();
+      }
+    };
   }
 
   async _init() {
@@ -626,6 +638,11 @@ class HorrorGame {
           this.hudObjective.textContent = this.world.upperInnerLightOn
             ? 'Press Ctrl+1 to turn off the light switch'
             : 'Press Ctrl+1 to flip the light switch';
+        } else if (
+          this.interiorFloorY < 3.5 &&
+          Math.hypot(this.playerPos.x - mansionBaseX - -22.5, this.playerPos.z - MANSION_Z - -2.5) < 3.6
+        ) {
+          this.hudObjective.textContent = 'Press Ctrl+2 to ring the bronze temple bell';
         } else if (distToClock !== null && distToClock < 3.2 && this.interiorFloorY < 3.5) {
           this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
         } else {

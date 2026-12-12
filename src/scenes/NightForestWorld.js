@@ -45,6 +45,9 @@ export class NightForestWorld {
     this.sconceBulbMat = null;
     this.kitchenLights = [];
     this.pujaLights = [];
+    this.pujaBellPivot = null;
+    this.pujaBellAngle = 0;
+    this.pujaBellVel = 0;
     this.upperInnerLight = null;
     this.upperInnerBulbMat = null;
     this.upperInnerLightOn = false;
@@ -508,10 +511,19 @@ export class NightForestWorld {
       for (const side of [-1, 1]) {
         const layers = isMansionClearance && side === -1 ? 1 : 4;
         for (let layer = 0; layer < layers; layer++) {
-          const baseOffset = isMansionClearance && side === -1 ? 56 : 6.2;
+          const baseOffset = isMansionClearance && side === -1 ? 70 : 6.2;
           const distFromRoad = baseOffset + layer * 6.5 + Math.random() * 4.2;
           const x = cx + side * distFromRoad;
           const tz = z + (Math.random() - 0.5) * 4.2;
+
+          // Never place a tree inside the mansion or Puja Room footprint
+          if (
+            Math.abs(tz - MANSION_Z) < 20 &&
+            x > getRoadCenterX(GATE_Z) + MANSION_OFFSET_X - 30 &&
+            x < getRoadCenterX(GATE_Z) + MANSION_OFFSET_X + 14
+          ) {
+            continue;
+          }
 
           dummy.position.set(x, 0, tz);
           dummy.rotation.set(
@@ -3083,12 +3095,8 @@ export class NightForestWorld {
     // --- ROOM 4: HAUNTED PUJA ROOM (Back wall: x: -24.5 to -19.0, z: -5.2 to +0.2) ---
     // Centered at z = -2.5 matching the doorway behind the staircase
     const pujaTexLoader = new THREE.TextureLoader();
-    const pujaWallTex = pujaTexLoader.load('/assets/puja_stone_wall.jpg');
-    pujaWallTex.wrapS = THREE.RepeatWrapping;
-    pujaWallTex.wrapT = THREE.RepeatWrapping;
-    pujaWallTex.repeat.set(2.5, 1.5);
-    const pujaWallMat = new THREE.MeshStandardMaterial({ map: pujaWallTex, roughness: 0.92 });
-    const pujaFloorMat = new THREE.MeshStandardMaterial({ color: 0x201c18, roughness: 0.45, metalness: 0.08 });
+    const pujaWallMat = wallMat;
+    const pujaFloorMat = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.72, metalness: 0.04 });
     const pujaBeamMat = new THREE.MeshStandardMaterial({ color: 0x1d120b, roughness: 0.85 });
 
     // Custom room shell for Puja Room
@@ -3131,11 +3139,11 @@ export class NightForestWorld {
     matCanvas.width = 256;
     matCanvas.height = 128;
     const mCtx = matCanvas.getContext('2d');
-    mCtx.fillStyle = '#6d1b18';
+    mCtx.fillStyle = '#521412';
     mCtx.fillRect(0, 0, 256, 128);
-    mCtx.fillStyle = '#8b7755';
+    mCtx.fillStyle = '#2d2319';
     mCtx.fillRect(10, 10, 236, 108);
-    mCtx.strokeStyle = 'rgba(65, 50, 32, 0.45)';
+    mCtx.strokeStyle = 'rgba(15, 10, 7, 0.65)';
     for (let y = 12; y < 118; y += 4) {
       mCtx.beginPath();
       mCtx.moveTo(10, y);
@@ -3164,7 +3172,7 @@ export class NightForestWorld {
 
     const shrineArt = new THREE.Mesh(
       new THREE.PlaneGeometry(2.34, 2.68),
-      new THREE.MeshStandardMaterial({ map: kaliShrineTex, roughness: 0.65 })
+      new THREE.MeshStandardMaterial({ map: kaliShrineTex, color: 0x85786c, roughness: 0.72 })
     );
     shrineArt.rotation.y = Math.PI / 2;
     shrineArt.position.set(0.02, 1.46, 0);
@@ -3183,8 +3191,8 @@ export class NightForestWorld {
     canopy.position.set(0.08, 2.86, 0);
     shrineGroup.add(canopy);
 
-    // Warm altar diya PointLight
-    const altarLight = new THREE.PointLight(0xff8c2b, 1.15, 7.5, 1.6);
+    // Warm dim altar diya PointLight
+    const altarLight = new THREE.PointLight(0xff8c2b, 0.52, 5.5, 1.9);
     altarLight.position.set(0.85, 1.55, 0);
     this.pujaLights.push(altarLight);
     shrineGroup.add(altarLight);
@@ -3208,7 +3216,7 @@ export class NightForestWorld {
     );
     lFlame.position.y = 1.44;
     lampGroup.add(lFlame);
-    const lampLight = new THREE.PointLight(0xff9430, 0.85, 7.5, 1.8);
+    const lampLight = new THREE.PointLight(0xff9430, 0.45, 5.8, 2.0);
     lampLight.position.y = 1.55;
     this.pujaLights.push(lampLight);
     lampGroup.add(lampLight);
@@ -3227,14 +3235,16 @@ export class NightForestWorld {
       hall.add(fl);
     }
 
-    // Antique Engraved Brass Hanging Temple Bell in front of the shrine (alpha-keyed photorealistic texture)
+    // Antique Dark Bronze Hanging Temple Bell in front of the shrine (ringable via Ctrl+2)
+    const pujaBronzeMat = new THREE.MeshStandardMaterial({ color: 0x5c3b1c, metalness: 0.8, roughness: 0.45 });
     const bellGroup = new THREE.Group();
-    bellGroup.position.set(-22.5, floorY, -2.5);
-    const bChain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.15, 6), pujaBrassMat);
-    bChain.position.y = pCeilY - floorY - 0.575;
+    bellGroup.position.set(-22.5, pCeilY, -2.5);
+    this.pujaBellPivot = bellGroup;
+    const bChain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.15, 6), pujaBronzeMat);
+    bChain.position.y = -0.575;
     bellGroup.add(bChain);
 
-    const bY = pCeilY - floorY - 1.38;
+    const bY = -1.38;
     const bellCanvas = document.createElement('canvas');
     bellCanvas.width = 512;
     bellCanvas.height = 512;
@@ -3257,8 +3267,11 @@ export class NightForestWorld {
 
     const bellMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(0.62, 0.62),
-      new THREE.MeshBasicMaterial({
+      new THREE.MeshStandardMaterial({
         map: bellTex,
+        color: 0x6b4722,
+        metalness: 0.78,
+        roughness: 0.48,
         transparent: true,
         alphaTest: 0.12,
         side: THREE.DoubleSide,
@@ -3357,6 +3370,10 @@ export class NightForestWorld {
     return groundY;
   }
 
+  ringPujaBell() {
+    this.pujaBellVel = (this.pujaBellVel >= 0 ? 1 : -1) * 1.9;
+  }
+
   toggleUpperInnerLight() {
     this.upperInnerLightOn = !this.upperInnerLightOn;
     if (this.upperInnerLightOn) {
@@ -3453,7 +3470,7 @@ export class NightForestWorld {
       kl.intensity = 0.45 * kFactor;
     }
     for (const pl of this.pujaLights) {
-      pl.intensity = 0.85 * (0.82 + Math.sin(elapsedSec * 7.5 + 1.1) * 0.18);
+      pl.intensity = 0.48 * (0.78 + Math.sin(elapsedSec * 7.5 + 1.1) * 0.22);
     }
     if (this.kitchenBulbMat) {
       this.kitchenBulbMat.emissiveIntensity = 0.35 * kFactor;
@@ -3496,6 +3513,13 @@ export class NightForestWorld {
         this.pendulumVel *= -0.65;
       }
       this.clockPendulum.rotation.z = this.pendulumAngle;
+    }
+
+    if (this.pujaBellPivot) {
+      const bAccel = -11.5 * Math.sin(this.pujaBellAngle) - 0.9 * this.pujaBellVel;
+      this.pujaBellVel += bAccel * dt;
+      this.pujaBellAngle += this.pujaBellVel * dt;
+      this.pujaBellPivot.rotation.z = this.pujaBellAngle;
     }
   }
 

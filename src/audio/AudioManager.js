@@ -164,6 +164,35 @@ export class AudioManager {
     this.chandelierAudio.play().catch(() => {});
   }
 
+  playTempleBell() {
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    const t = this.ctx.currentTime;
+    // Deep resonant bronze temple bell (ghanta) inharmonic partials
+    const partials = [
+      { freq: 392, gain: 0.34, decay: 4.2 },
+      { freq: 784, gain: 0.22, decay: 3.1 },
+      { freq: 1188, gain: 0.14, decay: 2.3 },
+      { freq: 1645, gain: 0.08, decay: 1.6 },
+      { freq: 2310, gain: 0.04, decay: 1.0 },
+    ];
+    for (const p of partials) {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(p.gain, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + p.decay);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + p.decay + 0.05);
+    }
+  }
+
   playClockChime() {
     // Briefly duck mansion ambience & door creak so the grandfather clock ring stands out clearly
     const prevMansionVol = this.mansionAudio.volume;
