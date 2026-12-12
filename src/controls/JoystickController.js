@@ -27,6 +27,7 @@ export class JoystickController {
     this.onInteract = null;
     this.onToggleSwitch = null;
     this.onRingBell = null;
+    this.onToggleDrawer = null;
 
     this._bindEvents();
   }
@@ -48,6 +49,11 @@ export class JoystickController {
       if (e.ctrlKey && (e.code === 'Digit2' || e.code === 'Numpad2') && !e.repeat) {
         e.preventDefault();
         if (this.onRingBell) this.onRingBell();
+      }
+      if (!e.ctrlKey && !e.repeat && this.onToggleDrawer) {
+        if (e.code === 'Digit1' || e.code === 'Numpad1') this.onToggleDrawer(0);
+        else if (e.code === 'Digit2' || e.code === 'Numpad2') this.onToggleDrawer(1);
+        else if (e.code === 'Digit3' || e.code === 'Numpad3') this.onToggleDrawer(2);
       }
       if (e.code === 'KeyE' && !e.repeat && this.onInteract) {
         this.onInteract();

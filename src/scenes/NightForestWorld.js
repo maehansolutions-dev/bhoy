@@ -48,6 +48,7 @@ export class NightForestWorld {
     this.pujaBellPivot = null;
     this.pujaBellAngle = 0;
     this.pujaBellVel = 0;
+    this.pujaDrawers = [];
     this.upperInnerLight = null;
     this.upperInnerBulbMat = null;
     this.upperInnerLightOn = false;
@@ -1383,112 +1384,118 @@ export class NightForestWorld {
     hall.add(door4Obj.group);
     this._registerRoomDoor('room4', door4Obj.leafPivot, -18.95, -2.5, -1.6);
 
-    // Sweeping Curved Colonial Staircase at the far left end of the hall (x: -18.5 to -12.5, z: +1.5 to +5.2)
-    // White/cream risers, dark walnut treads, wrought-iron balusters & curved wood handrails
+    // Grand Symmetrical Bifurcated Colonial Staircase in the center of the hall
+    // Central red-and-gold carpeted flight splitting left & right into the upper gallery wings
     const stairGroup = new THREE.Group();
-    const riserMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c5, roughness: 0.72 });
-    const treadMat = new THREE.MeshStandardMaterial({ color: 0x2a1810, roughness: 0.55 });
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x16181e, metalness: 0.65, roughness: 0.4 });
+    const riserMat = new THREE.MeshStandardMaterial({ color: 0xc8bfa8, roughness: 0.78 });
+    const treadMat = new THREE.MeshStandardMaterial({ color: 0x2e1a10, roughness: 0.52 });
+    const stairCarpetMat = new THREE.MeshStandardMaterial({ color: 0x611314, roughness: 0.92 });
+    const stairGoldMat = new THREE.MeshStandardMaterial({ color: 0xb88b32, roughness: 0.55, metalness: 0.35 });
+    const balWoodMat = new THREE.MeshStandardMaterial({ color: 0x382014, roughness: 0.65 });
+    const topY = floorY + 3.74; // 4.66
+    const midY = floorY + 2.86; // 3.78
 
-    const numSpiral = 15;
-    const innerRailPts = [];
-    const outerRailPts = [];
-    const pivotX = -13.8;
-    const pivotZ = -2.6;
-    const stairStepsTotal = 17;
-
-    for (let i = 0; i < numSpiral; i++) {
-      const t = i / (stairStepsTotal - 1);
-      const angle = (i / (numSpiral - 1)) * (Math.PI * 0.5);
-      const radius = 2.6;
-      const sx = pivotX + Math.cos(angle) * radius;
-      const sz = pivotZ + Math.sin(angle) * radius;
-      const sy = floorY + t * 3.52;
-      const width = i === 0 ? 2.15 : 1.85;
-
-      // White riser
-      const riser = new THREE.Mesh(new THREE.BoxGeometry(width, 0.2, 0.42), riserMat);
-      riser.position.set(sx, sy + 0.1, sz);
-      riser.rotation.y = -angle;
-      stairGroup.add(riser);
-
-      // Dark polished wood tread overhang
-      const tread = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.045, 0.48), treadMat);
-      tread.position.set(sx, sy + 0.21, sz);
-      tread.rotation.y = -angle;
-      stairGroup.add(tread);
-
-      // Inner & outer rail anchor points (inside = -Z at top, outside = +Z at top)
-      const dirX = Math.cos(angle);
-      const dirZ = Math.sin(angle);
-      const halfW = width * 0.46;
-
-      const inX = sx - dirX * halfW;
-      const inZ = sz - dirZ * halfW;
-      const outX = sx + dirX * halfW;
-      const outZ = sz + dirZ * halfW;
-
-      innerRailPts.push(new THREE.Vector3(inX, sy + 1.05, inZ));
-      outerRailPts.push(new THREE.Vector3(outX, sy + 1.05, outZ));
-
-      // Wrought-iron balusters on both sides
-      for (const [bx, bz] of [[inX, inZ], [outX, outZ]]) {
-        const baluster = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.85, 6), ironMat);
-        baluster.position.set(bx, sy + 0.63, bz);
-        stairGroup.add(baluster);
+    // Helper to add a carpeted step with gold trim
+    const addCarpetedStep = (sx, sy, sz, depthX, widthZ, rotY = 0) => {
+      const stepG = new THREE.Group();
+      stepG.position.set(sx, sy, sz);
+      stepG.rotation.y = rotY;
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(depthX * 0.9, 0.2, widthZ), riserMat);
+      riser.position.y = 0.1;
+      stepG.add(riser);
+      const tread = new THREE.Mesh(new THREE.BoxGeometry(depthX, 0.048, widthZ + 0.08), treadMat);
+      tread.position.y = 0.21;
+      stepG.add(tread);
+      const carpet = new THREE.Mesh(new THREE.BoxGeometry(depthX + 0.015, 0.056, widthZ * 0.62), stairCarpetMat);
+      carpet.position.y = 0.214;
+      stepG.add(carpet);
+      for (const gz of [-widthZ * 0.31, widthZ * 0.31]) {
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(depthX + 0.018, 0.058, 0.065), stairGoldMat);
+        trim.position.set(0, 0.215, gz);
+        stepG.add(trim);
       }
+      stairGroup.add(stepG);
+    };
+
+    // 1. Central Flight (12 wide steps: x = -10.4 to -14.6, z = 0, rising from floorY to midY)
+    const numCenter = 12;
+    const leftRailPts = [];
+    const rightRailPts = [];
+    for (let i = 0; i < numCenter; i++) {
+      const t = i / numCenter;
+      const sx = -10.4 - i * 0.36;
+      const sy = floorY + t * (midY - floorY);
+      const w = i === 0 ? 2.95 : 2.68;
+      addCarpetedStep(sx, sy, 0, 0.42, w);
+
+      const rz = w * 0.48;
+      for (const side of [-1, 1]) {
+        const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.042, 0.92, 8), balWoodMat);
+        bal.position.set(sx, sy + 0.67, side * rz);
+        stairGroup.add(bal);
+      }
+      leftRailPts.push(new THREE.Vector3(sx, sy + 1.13, rz));
+      rightRailPts.push(new THREE.Vector3(sx, sy + 1.13, -rz));
     }
 
-    // Straight top ending steps connecting the spiral cleanly into the back gallery deck (x = -14.4, z = 0)
-    for (let j = 0; j < 2; j++) {
-      const idx = numSpiral + j;
-      const t = idx / (stairStepsTotal - 1);
-      const sx = -14.08 - j * 0.34;
-      const sz = 0.0;
-      const sy = floorY + t * 3.52;
-      const width = 1.85;
-
-      const riser = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, width), riserMat);
-      riser.position.set(sx, sy + 0.1, sz);
-      stairGroup.add(riser);
-
-      const tread = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.045, width + 0.08), treadMat);
-      tread.position.set(sx, sy + 0.21, sz);
-      stairGroup.add(tread);
-
-      for (const rz of [-0.95, 0.95]) {
-        const baluster = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.85, 6), ironMat);
-        baluster.position.set(sx, sy + 0.63, rz);
-        stairGroup.add(baluster);
-      }
-      // inner (-Z) stays at -0.95, outer (+Z) stays at +0.95
-      innerRailPts.push(new THREE.Vector3(sx, sy + 1.05, -0.95));
-      outerRailPts.push(new THREE.Vector3(sx, sy + 1.05, 0.95));
+    // Grand Carved Newel Posts at the bottom of the central stairs
+    for (const side of [-1, 1]) {
+      const postG = new THREE.Group();
+      postG.position.set(-10.12, floorY, side * 1.44);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.28), treadMat);
+      base.position.y = 0.11;
+      postG.add(base);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.05, 12), balWoodMat);
+      shaft.position.y = 0.72;
+      postG.add(shaft);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), treadMat);
+      finial.position.y = 1.32;
+      postG.add(finial);
+      stairGroup.add(postG);
     }
 
-    // Anchor stair handrails cleanly to the gallery railing posts at x = -14.45 without crossing
-    innerRailPts.push(new THREE.Vector3(-14.45, floorY + 3.74 + 0.96, -0.95));
-    outerRailPts.push(new THREE.Vector3(-14.45, floorY + 3.74 + 0.96, 0.95));
+    // 2. Center Split Landing (x: -16.1 to -14.5, z: -1.4 to +1.4, y = midY)
+    const midLanding = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 2.85), treadMat);
+    midLanding.position.set(-15.32, midY - 0.12, 0);
+    stairGroup.add(midLanding);
+    const midCarpet = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.02, 2.75), stairCarpetMat);
+    midCarpet.position.set(-15.32, midY + 0.01, 0);
+    stairGroup.add(midCarpet);
 
-    // Continuous curved dark wood handrails
-    const innerCurve = new THREE.CatmullRomCurve3(innerRailPts);
-    const outerCurve = new THREE.CatmullRomCurve3(outerRailPts);
-    stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(innerCurve, 32, 0.042, 8, false), treadMat));
-    stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(outerCurve, 32, 0.042, 8, false), treadMat));
+    // 3. Symmetrical Left & Right Curved Split Flights (5 steps each curving out to z = ±3.35 at topY)
+    const numSplit = 5;
+    for (const side of [-1, 1]) {
+      const pts = side === 1 ? leftRailPts : rightRailPts;
+      for (let j = 0; j < numSplit; j++) {
+        const sFrac = (j + 0.5) / numSplit;
+        const sx = -15.32 + Math.sin(sFrac * Math.PI * 0.45) * 0.55;
+        const sz = side * (1.52 + sFrac * 1.75);
+        const sy = midY + (j / numSplit) * (topY - midY);
+        addCarpetedStep(sx, sy, sz, 0.42, 1.65, side * Math.PI * 0.5);
+
+        const railX = sx + 0.76;
+        const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.038, 0.92, 8), balWoodMat);
+        bal.position.set(railX, sy + 0.67, sz);
+        stairGroup.add(bal);
+        pts.push(new THREE.Vector3(railX, sy + 1.13, sz));
+      }
+      pts.push(new THREE.Vector3(-14.6, topY + 0.96, side * 3.35));
+      const curve = new THREE.CatmullRomCurve3(pts);
+      stairGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 36, 0.055, 8, false), treadMat));
+    }
 
     // ==================== FIRST-FLOOR U-SHAPED WRAP-AROUND GALLERY ====================
-    const topY = floorY + 3.74; // 4.66
     const galWoodMat = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8 });
     const galTrimMat = new THREE.MeshStandardMaterial({ color: 0x1a100a, roughness: 0.86 });
 
-    // 1. Continuous Back Gallery Corridor (x: -19.0 to -14.4, z: -5.5 to +5.5 — unbroken end-to-end)
-    const backDeck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.26, 11.0), galWoodMat);
-    backDeck.position.set(-16.7, topY - 0.13, 0);
+    // 1. Continuous Back Gallery Corridor (x: -19.0 to -16.1, z: -5.5 to +5.5)
+    const backDeck = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.26, 11.0), galWoodMat);
+    backDeck.position.set(-17.55, topY - 0.13, 0);
     stairGroup.add(backDeck);
 
-    // 2. Left & Right cantilevered gallery wings (x: -14.4 to +2.0, z: ±3.3 to ±5.5)
-    const wingLen = 16.4;
-    const wingCenterX = -14.4 + wingLen * 0.5;
+    // 2. Left & Right cantilevered gallery wings (x: -16.1 to +2.0, z: ±3.3 to ±5.5)
+    const wingLen = 18.1;
+    const wingCenterX = -16.1 + wingLen * 0.5;
     for (const side of [-1, 1]) {
       const wingDeck = new THREE.Mesh(new THREE.BoxGeometry(wingLen, 0.26, 2.2), galWoodMat);
       wingDeck.position.set(wingCenterX, topY - 0.13, side * 4.4);
@@ -1499,18 +1506,18 @@ export class NightForestWorld {
       fascia.position.set(wingCenterX, topY - 0.2, side * 3.32);
       stairGroup.add(fascia);
 
-      for (let cx = -13.5; cx <= 1.5; cx += 3.0) {
+      for (let cx = -15.0; cx <= 1.5; cx += 3.0) {
         const corbel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.55, 0.75), galTrimMat);
         corbel.position.set(cx, topY - 0.52, side * 5.05);
         stairGroup.add(corbel);
       }
 
       // Wing handrail & turned wooden balusters along z = ±3.35
-      const wingRail = new THREE.Mesh(new THREE.BoxGeometry(wingLen, 0.09, 0.1), treadMat);
-      wingRail.position.set(wingCenterX, topY + 0.96, side * 3.35);
+      const wingRail = new THREE.Mesh(new THREE.BoxGeometry(wingLen - 1.5, 0.09, 0.1), treadMat);
+      wingRail.position.set(-14.6 + (wingLen - 1.5) * 0.5, topY + 0.96, side * 3.35);
       stairGroup.add(wingRail);
 
-      for (let rx = -14.2; rx <= 1.8; rx += 0.38) {
+      for (let rx = -14.4; rx <= 1.8; rx += 0.38) {
         const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
         bal.position.set(rx, topY + 0.47, side * 3.35);
         stairGroup.add(bal);
@@ -1527,24 +1534,14 @@ export class NightForestWorld {
       }
     }
 
-    // Continuous back gallery railing along x = -14.45 connecting both wing railings cleanly (stair opening at z: -0.95..+0.95)
-    for (const [zStart, zEnd] of [[-3.38, -0.95], [0.95, 3.38]]) {
-      const segLen = zEnd - zStart;
-      const segCenter = (zStart + zEnd) * 0.5;
-      const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, segLen), treadMat);
-      backRail.position.set(-14.45, topY + 0.96, segCenter);
-      stairGroup.add(backRail);
-      for (let rz = zStart + 0.08; rz <= zEnd - 0.04; rz += 0.38) {
-        const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
-        bal.position.set(-14.45, topY + 0.47, rz);
-        stairGroup.add(bal);
-      }
-      // Corner & stair-entry newel post
-      for (const nz of [zStart, zEnd]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.04, 0.14), treadMat);
-        post.position.set(-14.45, topY + 0.52, nz);
-        stairGroup.add(post);
-      }
+    // Back gallery railing along x = -16.12 overlooking the center split staircase
+    const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 6.7), treadMat);
+    backRail.position.set(-16.12, topY + 0.96, 0);
+    stairGroup.add(backRail);
+    for (let rz = -3.2; rz <= 3.2; rz += 0.38) {
+      const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.036, 0.94, 8), galWoodMat);
+      bal.position.set(-16.12, topY + 0.47, rz);
+      stairGroup.add(bal);
     }
 
     // Upper-floor closed colonial doors, framed paintings & dim flickering wall sconces
@@ -3282,23 +3279,114 @@ export class NightForestWorld {
     bellGroup.add(bellMesh);
     hall.add(bellGroup);
 
-    // Right-side Wooden Shelf holding Brass Pots & Potted Plant
+    // Realistic Antique 3-Tier Sliding-Drawer Puja Cabinet on the left/right side wall
     const pShelf = new THREE.Group();
-    pShelf.position.set(-21.15, floorY, -0.22);
-    const shBack = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.65, 0.45), shrineWoodMat);
-    shBack.position.y = 0.825;
-    pShelf.add(shBack);
-    for (const potX of [-0.38, 0.05, 0.42]) {
-      const pot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), pujaBrassMat);
-      pot.position.set(potX, 1.76, 0);
+    pShelf.position.set(-21.15, floorY, -0.18);
+    const teakMat = new THREE.MeshStandardMaterial({ color: 0x3a2011, roughness: 0.72 });
+    const teakTrimMat = new THREE.MeshStandardMaterial({ color: 0x261308, roughness: 0.8 });
+    const drawerInsideMat = new THREE.MeshStandardMaterial({ color: 0x1a0e07, roughness: 0.9 });
+
+    // Cabinet outer carcass (left, right, back, top, bottom, dividers)
+    for (const sx of [-0.7, 0.7]) {
+      const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.12, 0.54), teakMat);
+      sidePanel.position.set(sx, 0.64, 0);
+      pShelf.add(sidePanel);
+      for (const fz of [-0.21, 0.21]) {
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), teakTrimMat);
+        foot.position.set(sx * 0.92, 0.05, fz);
+        pShelf.add(foot);
+      }
+    }
+    const cabBack = new THREE.Mesh(new THREE.BoxGeometry(1.46, 1.12, 0.05), teakTrimMat);
+    cabBack.position.set(0, 0.64, 0.25);
+    pShelf.add(cabBack);
+    const cabTop = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.07, 0.6), teakMat);
+    cabTop.position.set(0, 1.22, 0);
+    pShelf.add(cabTop);
+    const cabTopTrim = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.05, 0.56), teakTrimMat);
+    cabTopTrim.position.set(0, 1.16, 0);
+    pShelf.add(cabTopTrim);
+
+    // 3 Sliding Drawers (Top = 0, Middle = 1, Bottom = 2)
+    this.pujaDrawers = [];
+    const drawerHeights = [0.97, 0.64, 0.31];
+    for (let dIdx = 0; dIdx < 3; dIdx++) {
+      const dy = drawerHeights[dIdx];
+      const divider = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.035, 0.52), teakTrimMat);
+      divider.position.set(0, dy - 0.16, 0);
+      pShelf.add(divider);
+
+      const drGroup = new THREE.Group();
+      drGroup.position.set(0, dy, 0);
+      const drFront = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.25, 0.045), teakMat);
+      drFront.position.set(0, 0, -0.24);
+      drGroup.add(drFront);
+      const drBevel = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.17, 0.025), teakTrimMat);
+      drBevel.position.set(0, 0, -0.265);
+      drGroup.add(drBevel);
+      const drHandle = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.009, 6, 12, Math.PI), pujaBrassMat);
+      drHandle.rotation.x = Math.PI;
+      drHandle.position.set(0, 0, -0.28);
+      drGroup.add(drHandle);
+
+      // Drawer box interior + sides + antique Puja items inside
+      const drBottom = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.02, 0.44), drawerInsideMat);
+      drBottom.position.set(0, -0.1, -0.01);
+      drGroup.add(drBottom);
+      for (const dsx of [-0.61, 0.61]) {
+        const drSide = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.2, 0.44), drawerInsideMat);
+        drSide.position.set(dsx, -0.01, -0.01);
+        drGroup.add(drSide);
+      }
+      const drBack = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.2, 0.025), drawerInsideMat);
+      drBack.position.set(0, -0.01, 0.2);
+      drGroup.add(drBack);
+
+      // Small items visible when drawer slides open
+      const cloth = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38, 0.03, 0.26),
+        dIdx === 0 ? vermilionMat : pujaBrassMat
+      );
+      cloth.position.set(-0.26 + dIdx * 0.22, -0.075, -0.04);
+      drGroup.add(cloth);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.045, 10), pujaBrassMat);
+      bowl.position.set(0.28 - dIdx * 0.18, -0.065, -0.06);
+      drGroup.add(bowl);
+
+      pShelf.add(drGroup);
+      this.pujaDrawers.push({ group: drGroup, open: false, progress: 0 });
+    }
+
+    // Lathe-sculpted Brass Kalash Pots on top of the shelf
+    const kalashPts = [
+      new THREE.Vector2(0.045, 0),
+      new THREE.Vector2(0.095, 0.05),
+      new THREE.Vector2(0.105, 0.11),
+      new THREE.Vector2(0.045, 0.17),
+      new THREE.Vector2(0.068, 0.21),
+    ];
+    const kalashGeo = new THREE.LatheGeometry(kalashPts, 16);
+    for (const potX of [-0.08, 0.24, 0.52]) {
+      const pot = new THREE.Mesh(kalashGeo, pujaBrassMat);
+      pot.position.set(potX, 1.255, 0);
       pShelf.add(pot);
     }
-    const plant = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x264b24, roughness: 0.85 })
+
+    // Potted Tulsi Plant on top left
+    const tPot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.075, 0.16, 12),
+      new THREE.MeshStandardMaterial({ color: 0x6b3522, roughness: 0.85 })
     );
-    plant.position.set(-0.35, 1.92, 0);
-    pShelf.add(plant);
+    tPot.position.set(-0.46, 1.335, 0);
+    pShelf.add(tPot);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x254d22, roughness: 0.82 });
+    for (let l = 0; l < 7; l++) {
+      const ang = (l / 7) * Math.PI * 2;
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), leafMat);
+      leaf.scale.set(1.2, 0.65, 0.9);
+      leaf.position.set(-0.46 + Math.cos(ang) * 0.07, 1.44 + (l % 2) * 0.05, Math.sin(ang) * 0.07);
+      pShelf.add(leaf);
+    }
     hall.add(pShelf);
 
     // Framed devotional paintings on the side walls
@@ -3330,34 +3418,31 @@ export class NightForestWorld {
     const topY = 0.92 + 3.74;
 
     // U-shaped First-Floor Gallery & continuous corridor (constant height, zero gaps)
-    if (currentFloorY >= 4.25) {
-      const onBackGallery = lx >= -19.0 && lx <= -14.4 && lz >= -5.5 && lz <= 5.5;
-      const onLeftWing = lx >= -14.4 && lx <= 2.0 && lz >= 3.3 && lz <= 5.5;
-      const onRightWing = lx >= -14.4 && lx <= 2.0 && lz >= -5.5 && lz <= -3.3;
+    if (currentFloorY >= 4.45) {
+      const onBackGallery = lx >= -19.0 && lx <= -16.05 && lz >= -5.5 && lz <= 5.5;
+      const onLeftWing = lx >= -16.15 && lx <= 2.0 && lz >= 3.25 && lz <= 5.5;
+      const onRightWing = lx >= -16.15 && lx <= 2.0 && lz >= -5.5 && lz <= -3.25;
       const inUpperRoom = lx >= -12.2 && lx <= -1.2 && lz >= 5.3 && lz <= 10.5;
       if (onBackGallery || onLeftWing || onRightWing || inUpperRoom) {
         return topY;
       }
     }
 
-    // Straight top ending of stairs (x: -14.45 to -13.7, z: -1.1 to +1.1)
-    if (lx >= -14.45 && lx <= -13.7 && lz >= -1.1 && lz <= 1.1) {
-      const t = Math.max(0, Math.min(1, (-13.7 - lx) / 0.75));
-      const stairY = groundY + (0.85 + 0.15 * t) * 3.74;
+    // Center Split Staircase:
+    // 1. Central flight (x: -10.4 to -14.6, z: -1.45 to +1.45, groundY -> midY)
+    const midY = groundY + 2.86;
+    if (lx >= -14.6 && lx <= -10.1 && Math.abs(lz) <= 1.45) {
+      const t = Math.max(0, Math.min(1, (-10.4 - lx) / 4.2));
+      const stairY = groundY + t * (midY - groundY);
       if (Math.abs(stairY - currentFloorY) <= 1.35) {
         return stairY;
       }
     }
 
-    // Curved spiral staircase section around (pivotX = -13.8, pivotZ = -2.6)
-    const dx = lx - -13.8;
-    const dz = lz - -2.6;
-    const dist = Math.hypot(dx, dz);
-    const ang = Math.atan2(dz, dx);
-
-    if (dist >= 1.4 && dist <= 3.8 && ang >= -0.15 && ang <= Math.PI * 0.56) {
-      const t = Math.max(0, Math.min(1, ang / (Math.PI * 0.5)));
-      const stairY = groundY + t * 0.85 * 3.74;
+    // 2. Center Split Landing & Left/Right Split Arms (x: -16.2 to -14.4, z: -3.45 to +3.45)
+    if (lx >= -16.2 && lx <= -14.4 && Math.abs(lz) <= 3.45) {
+      const absZ = Math.abs(lz);
+      const stairY = absZ <= 1.4 ? midY : midY + Math.min(1, (absZ - 1.4) / 2.0) * (topY - midY);
       if (Math.abs(stairY - currentFloorY) <= 1.35) {
         return stairY;
       }
@@ -3372,6 +3457,13 @@ export class NightForestWorld {
 
   ringPujaBell() {
     this.pujaBellVel = (this.pujaBellVel >= 0 ? 1 : -1) * 1.9;
+  }
+
+  togglePujaDrawer(index) {
+    const d = this.pujaDrawers[index];
+    if (!d) return null;
+    d.open = !d.open;
+    return d.open;
   }
 
   toggleUpperInnerLight() {
@@ -3520,6 +3612,14 @@ export class NightForestWorld {
       this.pujaBellVel += bAccel * dt;
       this.pujaBellAngle += this.pujaBellVel * dt;
       this.pujaBellPivot.rotation.z = this.pujaBellAngle;
+    }
+
+    for (const d of this.pujaDrawers) {
+      const target = d.open ? 1 : 0;
+      if (Math.abs(d.progress - target) > 0.002) {
+        d.progress += (target - d.progress) * Math.min(1, dt * 8.5);
+        d.group.position.z = -0.36 * d.progress;
+      }
     }
   }
 

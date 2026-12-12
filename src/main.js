@@ -226,6 +226,17 @@ class HorrorGame {
         this.audio.playTempleBell();
       }
     };
+
+    this.controls.onToggleDrawer = (drawerIndex) => {
+      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.interiorFloorY >= 3.5) return;
+      const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
+      const lx = this.playerPos.x - mansionBaseX;
+      const lz = this.playerPos.z - MANSION_Z;
+      if (Math.hypot(lx - -21.15, lz - -0.18) < 2.6) {
+        this.world.togglePujaDrawer(drawerIndex);
+      }
+    };
   }
 
   async _init() {
@@ -476,23 +487,23 @@ class HorrorGame {
     if (insideManor) {
       const lx = this.playerPos.x - mansionBaseX;
       const lz = this.playerPos.z - MANSION_Z;
-      if (this.interiorFloorY >= 4.5) {
-        // First-Floor U-shaped Wrap-Around Gallery bounds (stay inside railings) & open upper room
+      if (this.interiorFloorY >= 4.45) {
+        // First-Floor U-shaped Wrap-Around Gallery bounds & open upper room
         if (lz > 5.2) {
           const inAdjoining = lx < -7.2;
           const nearInnerDoor = this.world.isRoomOpen('upper_inner_right') && lz > 7.1 && lz < 8.9;
           minX = inAdjoining || nearInnerDoor ? mansionBaseX - 11.7 : mansionBaseX - 6.8;
           maxX = inAdjoining && !nearInnerDoor ? mansionBaseX - 7.6 : mansionBaseX - 1.6;
         } else {
-          const inWing = Math.abs(lz) >= 3.45;
-          const onStairOpening = Math.abs(lz) <= 1.05 && lx >= -14.8;
+          const inWing = Math.abs(lz) >= 3.3;
+          const onSplitLanding = Math.abs(lz) < 3.3 && lx >= -16.25;
           minX = mansionBaseX - 18.4;
-          maxX = inWing ? mansionBaseX + 1.6 : onStairOpening ? mansionBaseX - 10.5 : mansionBaseX - 14.8;
+          maxX = inWing ? mansionBaseX + 1.6 : onSplitLanding ? mansionBaseX - 14.35 : mansionBaseX - 16.25;
         }
       } else if (this.interiorFloorY >= 3.5) {
-        // Still on the upper staircase — allow moving freely up or back down
-        minX = mansionBaseX - 18.4;
-        maxX = mansionBaseX - 10.5;
+        // On central split staircase — allow moving freely up or back down
+        minX = mansionBaseX - 16.2;
+        maxX = mansionBaseX - 9.8;
       } else if (lz > 5.2 && lx > 0) {
         // Inside Colonial Kitchen
         minX = mansionBaseX + 0.6;
@@ -528,15 +539,15 @@ class HorrorGame {
     if (insideManor) {
       const lx = this.playerPos.x - mansionBaseX;
       const lz = this.playerPos.z - MANSION_Z;
-      if (this.interiorFloorY >= 4.5) {
+      if (this.interiorFloorY >= 4.45) {
         let minZ = MANSION_Z - 5.0;
         const nearUpperDoor = this.world.isRoomOpen('upper_1_-4.2') && lx > -5.1 && lx < -3.3;
         const inUpperRoom = this.playerPos.z > MANSION_Z + 5.2;
         let maxZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 10.0 : MANSION_Z + 5.0;
-        if (lx > -14.4) {
-          if (Math.abs(lz) <= 1.05 && lx <= -10.5) {
-            minZ = MANSION_Z - 0.95;
-            maxZ = MANSION_Z + 0.95;
+        if (lx > -16.05) {
+          if (lx <= -14.35 && Math.abs(lz) < 3.65) {
+            minZ = MANSION_Z - 3.65;
+            maxZ = MANSION_Z + 3.65;
           } else if (this.playerPos.z >= MANSION_Z) {
             minZ = MANSION_Z + 3.65;
             if (inUpperRoom && !nearUpperDoor) {
@@ -548,7 +559,8 @@ class HorrorGame {
         }
         this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
       } else if (this.interiorFloorY >= 3.5) {
-        this.playerPos.z = Math.max(MANSION_Z - 3.5, Math.min(MANSION_Z + 1.5, this.playerPos.z));
+        const spanZ = lx <= -14.35 ? 3.65 : 1.35;
+        this.playerPos.z = Math.max(MANSION_Z - spanZ, Math.min(MANSION_Z + spanZ, this.playerPos.z));
       } else {
         const nearKitchenArch = lx > 0.5 && lx < 6.9;
         const nearRoom1Door = this.world.isRoomOpen('room1') && lx > -6.3 && lx < -4.7;
@@ -638,6 +650,11 @@ class HorrorGame {
           this.hudObjective.textContent = this.world.upperInnerLightOn
             ? 'Press Ctrl+1 to turn off the light switch'
             : 'Press Ctrl+1 to flip the light switch';
+        } else if (
+          this.interiorFloorY < 3.5 &&
+          Math.hypot(this.playerPos.x - mansionBaseX - -21.15, this.playerPos.z - MANSION_Z - -0.18) < 2.6
+        ) {
+          this.hudObjective.textContent = 'Press 1, 2, or 3 to open/close the 3 shelf drawers';
         } else if (
           this.interiorFloorY < 3.5 &&
           Math.hypot(this.playerPos.x - mansionBaseX - -22.5, this.playerPos.z - MANSION_Z - -2.5) < 3.6
