@@ -42,12 +42,17 @@ class HorrorGame {
     this.hudChecklistHint = document.getElementById('hud-checklist-hint');
     this.manuscriptOverlay = document.getElementById('manuscript-overlay');
     this.manuscriptImg = document.getElementById('manuscript-img');
+    this.blinkOverlay = document.getElementById('blink-overlay');
     this.hasReadManuscript = false;
     this.hasDiscoveredManuscript3 = false;
     this.manuscriptOpen = false;
+    this.studyPortraitBlinkState = 'idle';
+    this.studyPortraitWatchTimer = 0;
     this.collectedArtifacts = new Set();
     this.raycaster = new THREE.Raycaster();
     this.hideState = null;
+    this.arrivalAuto = false;
+    this.arrivalStoppedTimer = 0;
     this.rideTelemetry = document.getElementById('ride-telemetry');
     this.footTelemetry = document.getElementById('foot-telemetry');
     this.hudSpeed = document.getElementById('hud-speed');
@@ -63,6 +68,8 @@ class HorrorGame {
     this.flashlightBtn = document.getElementById('flashlight-btn');
     this.runHoldBtn = document.getElementById('run-hold-btn');
     this.openDoorBtn = document.getElementById('open-door-btn');
+    this.hideBtn = document.getElementById('hide-btn');
+    this.cupboardBtn = document.getElementById('cupboard-btn');
     this.scooterCockpit = document.getElementById('scooter-cockpit');
     this.dashNeedle = document.getElementById('dash-needle');
     this.dashOdo = document.getElementById('dash-odo');
@@ -315,6 +322,19 @@ class HorrorGame {
       };
     };
 
+    if (this.hideBtn) {
+      this.hideBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controls.onToggleHide?.();
+      });
+    }
+    if (this.cupboardBtn) {
+      this.cupboardBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controls.onToggleCupboard?.();
+      });
+    }
+
     this.controls.onCollectArtifact = () => {
       if (
         this.state !== STATE.ON_FOOT ||
@@ -367,9 +387,13 @@ class HorrorGame {
       if (lz < -5.0 && Math.hypot(lx - -13.9, lz - -11.0) < 6.5) {
         const opened = this.world.toggleStudyCupboard();
         this.audio.playDoorCreak();
-        if (opened && !this.cupboardRevealed) {
+        if (opened) {
           this.cupboardRevealed = true;
-          this.audio.playArrivalSting();
+          const pianoPos = this.world.getPianoWorldPosition();
+          const pianoDist = pianoPos
+            ? Math.hypot(this.playerPos.x - pianoPos.x, this.playerPos.z - pianoPos.z)
+            : null;
+          this.audio.playPianoStrum(pianoDist);
         }
       }
     };
@@ -493,38 +517,64 @@ class HorrorGame {
       this.accelPedal.classList.toggle('pressed', accelActive);
     }
 
+    const stopZ = MANSION_Z + 1.5;
+    if (!this.arrivalAuto && this.scooterPos.z <= MANSION_Z + 28) {
+      this.arrivalAuto = true;
+      this.arrivalStoppedTimer = 0;
+      this.hudObjective.textContent = 'Arriving at Plot No 6, Mirzapur...';
+    }
+
     const baseSpeedMs = 10 / 3.6;
     const maxSpeedMs = 160 / 3.6;
-    if (nearGateZone && input.moveY < -0.15) {
-      this.scooterSpeed = Math.max(0, this.scooterSpeed - (45 / 3.6) * dt);
-    } else if (accelActive) {
-      this.scooterSpeed = Math.min(maxSpeedMs, this.scooterSpeed + (34 / 3.6) * dt);
-    } else {
-      const decelMs = (22 / 3.6) * dt;
-      if (this.scooterSpeed > baseSpeedMs) {
-        this.scooterSpeed = Math.max(baseSpeedMs, this.scooterSpeed - decelMs);
-      } else {
-        this.scooterSpeed = Math.min(baseSpeedMs, this.scooterSpeed + decelMs);
+    if (this.arrivalAuto) {
+      const distToStop = Math.max(0, this.scooterPos.z - stopZ);
+      const targetSpeed = distToStop > 0.6 ? Math.min(this.scooterSpeed, Math.max(1.2, distToStop * 0.65)) : 0;
+      this.scooterSpeed += (targetSpeed - this.scooterSpeed) * Math.min(1, dt * 3.8);
+      if (distToStop <= 0.6) {
+        this.scooterSpeed = Math.max(0, this.scooterSpeed - 4.5 * dt);
       }
+
+      const turnProgress = Math.max(0, Math.min(1, 1 - distToStop / 16));
+      const desiredYaw = turnProgress * (Math.PI * 0.42);
+      this.scooterYaw += (desiredYaw - this.scooterYaw) * Math.min(1, dt * 4.5);
+
+      this.scooterPos.z = Math.max(
+        stopZ,
+        this.scooterPos.z - Math.max(0.25, Math.cos(this.scooterYaw)) * this.scooterSpeed * dt
+      );
+      this.scooterPos.x = getRoadCenterX(this.scooterPos.z) - turnProgress * 3.8;
+    } else {
+      if (nearGateZone && input.moveY < -0.15) {
+        this.scooterSpeed = Math.max(0, this.scooterSpeed - (45 / 3.6) * dt);
+      } else if (accelActive) {
+        this.scooterSpeed = Math.min(maxSpeedMs, this.scooterSpeed + (34 / 3.6) * dt);
+      } else {
+        const decelMs = (22 / 3.6) * dt;
+        if (this.scooterSpeed > baseSpeedMs) {
+          this.scooterSpeed = Math.max(baseSpeedMs, this.scooterSpeed - decelMs);
+        } else {
+          this.scooterSpeed = Math.min(baseSpeedMs, this.scooterSpeed + decelMs);
+        }
+      }
+
+      if (this.scooterPos.z <= GATE_Z + 45 && this.scooterPos.z > MANSION_Z + 12) {
+        this.hudObjective.textContent = 'Plot No 6 is on your left — Hold S / ↓ to stop in front of the gate';
+      }
+
+      // Automatic road-following (no lateral steering controls)
+      this.scooterSteerOffset = 0;
+
+      // Advance along -Z
+      const prevZ = this.scooterPos.z;
+      this.scooterPos.z -= this.scooterSpeed * dt;
+      const roadX = getRoadCenterX(this.scooterPos.z);
+      const prevRoadX = getRoadCenterX(prevZ);
+      const roadSlopeX = (roadX - prevRoadX) / Math.min(-0.001, this.scooterPos.z - prevZ);
+
+      this.scooterPos.x = roadX;
+      const targetYaw = Math.atan(roadSlopeX);
+      this.scooterYaw += (targetYaw - this.scooterYaw) * Math.min(1, dt * 6);
     }
-
-    if (this.scooterPos.z <= GATE_Z + 45 && this.scooterPos.z > MANSION_Z + 12) {
-      this.hudObjective.textContent = 'Plot No 6 is on your left — Hold S / ↓ to stop in front of the gate';
-    }
-
-    // Automatic road-following (no lateral steering controls)
-    this.scooterSteerOffset = 0;
-
-    // Advance along -Z
-    const prevZ = this.scooterPos.z;
-    this.scooterPos.z -= this.scooterSpeed * dt;
-    const roadX = getRoadCenterX(this.scooterPos.z);
-    const prevRoadX = getRoadCenterX(prevZ);
-    const roadSlopeX = (roadX - prevRoadX) / Math.min(-0.001, this.scooterPos.z - prevZ);
-
-    this.scooterPos.x = roadX;
-    const targetYaw = Math.atan(roadSlopeX);
-    this.scooterYaw += (targetYaw - this.scooterYaw) * Math.min(1, dt * 6);
 
     // Position scooter in world
     this.world.scooterGroup.position.copy(this.scooterPos);
@@ -572,11 +622,17 @@ class HorrorGame {
       this.dashOdo.textContent = String(Math.floor(12567 + riddenKm)).padStart(6, '0');
     }
 
-    const inFrontOfGate = this.scooterPos.z <= MANSION_Z + 10 && this.scooterPos.z >= MANSION_Z - 10;
-    if ((inFrontOfGate && this.scooterSpeed < 3.5) || this.scooterPos.z <= MANSION_Z - 4) {
+    if (this.arrivalAuto && this.scooterSpeed <= 0.15 && this.scooterPos.z <= stopZ + 0.8) {
       this.scooterSpeed = 0;
       this.audio.updateScooterEngine(0);
-      this._enterCutscenePhase();
+      this.hudSpeed.textContent = '0';
+      if (this.dashNeedle) {
+        this.dashNeedle.style.transform = 'rotate(160deg)';
+      }
+      this.arrivalStoppedTimer += dt;
+      if (this.arrivalStoppedTimer >= 0.5) {
+        this._enterCutscenePhase();
+      }
     }
   }
 
@@ -676,6 +732,12 @@ class HorrorGame {
         this.hudChecklistHint.textContent = hideMsg;
         this.hudChecklistHint.classList.remove('hidden');
       }
+      if (this.hideBtn) {
+        this.hideBtn.textContent = hs?.phase === 'hiding' ? 'COME OUT [H]' : 'HIDING...';
+        this.hideBtn.classList.remove('hidden');
+      }
+      this.cupboardBtn?.classList.add('hidden');
+      this.openDoorBtn.classList.add('hidden');
       this.hudStance.textContent = 'HIDING';
       return;
     }
@@ -833,11 +895,52 @@ class HorrorGame {
         this.clockChimeNoticeTimer = Math.max(0, this.clockChimeNoticeTimer - dt);
       }
 
+      if (this.studyPortraitBlinkState === 'idle') {
+        if (this.world.isLookingAtStudyDollPortrait(this.camera, this.playerPos, this.interiorFloorY)) {
+          this.studyPortraitWatchTimer += dt;
+          if (this.studyPortraitWatchTimer >= 0.75) {
+            this._triggerEyeBlinkPortraitSwap();
+          }
+        } else {
+          this.studyPortraitWatchTimer = Math.max(0, this.studyPortraitWatchTimer - dt * 0.5);
+        }
+      }
+
       const nearestRoomDoor = this.world.getNearestClosedDoor(
         this.playerPos.x,
         this.playerPos.z,
         this.interiorFloorY
       );
+      const nearStudyCupboard =
+        this.interiorFloorY < 3.5 &&
+        this.playerPos.z - MANSION_Z < -5.0 &&
+        Math.hypot(this.playerPos.x - mansionBaseX - -13.9, this.playerPos.z - MANSION_Z - -11.0) < 6.5;
+      const nearbyHideSpot = this.world.getNearestHideSpot(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+
+      if (this.hideBtn) {
+        if (!nearestRoomDoor && nearbyHideSpot) {
+          this.hideBtn.textContent =
+            nearbyHideSpot.type === 'almirah' ? 'HIDE IN ALMIRAH [H]' : 'HIDE UNDER BED [H]';
+          this.hideBtn.classList.remove('hidden');
+        } else {
+          this.hideBtn.classList.add('hidden');
+        }
+      }
+      if (this.cupboardBtn) {
+        if (!nearestRoomDoor && nearStudyCupboard) {
+          this.cupboardBtn.textContent = this.world.studyCupboardOpen
+            ? 'CLOSE ALMIRAH [O]'
+            : 'OPEN ALMIRAH [O]';
+          this.cupboardBtn.classList.remove('hidden');
+        } else {
+          this.cupboardBtn.classList.add('hidden');
+        }
+      }
+
       if (nearestRoomDoor && nearestRoomDoor.locked) {
         this.openDoorBtn.classList.add('hidden');
         this.hudObjective.textContent = 'This door is locked.';
@@ -919,8 +1022,12 @@ class HorrorGame {
       this.interiorFloorY = 0.92;
       const climb = Math.min(0.95, (stairStart - this.playerPos.x) * 0.28);
       eyeHeight += climb;
+      this.hideBtn?.classList.add('hidden');
+      this.cupboardBtn?.classList.add('hidden');
     } else {
       this.interiorFloorY = 0.92;
+      this.hideBtn?.classList.add('hidden');
+      this.cupboardBtn?.classList.add('hidden');
     }
 
     const nearDoor = onStairsCorridor && this.playerPos.x <= cx + MANSION_OFFSET_X + 9.5;
@@ -981,6 +1088,24 @@ class HorrorGame {
       const id = li.getAttribute('data-artifact');
       li.classList.toggle('collected', this.collectedArtifacts.has(id));
     });
+  }
+
+  _triggerEyeBlinkPortraitSwap() {
+    if (this.studyPortraitBlinkState !== 'idle') return;
+    this.studyPortraitBlinkState = 'blinking';
+    if (!this.blinkOverlay) {
+      this.world.swapStudyDollPortraitToHorror();
+      this.studyPortraitBlinkState = 'done';
+      return;
+    }
+    this.blinkOverlay.classList.add('closing', 'closed');
+    setTimeout(() => {
+      this.world.swapStudyDollPortraitToHorror();
+    }, 850);
+    setTimeout(() => {
+      this.blinkOverlay.classList.remove('closing', 'closed');
+      this.studyPortraitBlinkState = 'done';
+    }, 1350);
   }
 
   _loop(now) {

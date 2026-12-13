@@ -53,6 +53,10 @@ export class NightForestWorld {
     this.collectibleArtifacts = [];
     this.manuscriptPickups = [];
     this.hideSpots = [];
+    this.studyDollPortraitMat = null;
+    this.girlDollNormalTex = null;
+    this.girlDollHorrorTex = null;
+    this.studyDollPortraitPos = null;
     this.studyCupboardOpen = false;
     this.studyCupboardProgress = 0;
     this.studyLeftDoorPivot = null;
@@ -1793,6 +1797,7 @@ export class NightForestWorld {
       }
     }
     pianoGroup.add(bench);
+    this.pianoObject = pianoGroup;
     hall.add(pianoGroup);
 
     // Spooky Upper Room behind the unlocked door at (-4.2, topY, 5.45)
@@ -2057,6 +2062,10 @@ export class NightForestWorld {
 
     // Main Hall Corner Hideable Almirah (to the left of the 3-drawer shelf near the front-right corner)
     this.hideSpots = [];
+    this.studyDollPortraitMat = null;
+    this.girlDollNormalTex = null;
+    this.girlDollHorrorTex = null;
+    this.studyDollPortraitPos = null;
     const hallAlmirah = this._createHideableAlmirah();
     hallAlmirah.group.position.set(2.85, floorY, -5.02);
     hallAlmirah.group.rotation.y = 0;
@@ -3574,13 +3583,36 @@ export class NightForestWorld {
     r3Bed.add(r3Pillow);
     hall.add(r3Bed);
 
-    // Framed paintings on the right study wall (x = -17.15)
-    for (const [fz, fh, fw, t] of [[-10.4, 0.95, 0.72, studyArtTex], [-8.8, 0.55, 0.42, famTex]]) {
-      const rPic = makeFramedArt(fw, fh, t);
-      rPic.rotation.y = Math.PI / 2;
-      rPic.position.set(-17.15, floorY + 2.1, fz);
-      hall.add(rPic);
-    }
+    // Single Haunted Portrait on the right study wall (x = -17.15), swaps on eye-blink
+    const girlDollNormalTex = texLoader.load('/assets/girl_with_doll.png');
+    girlDollNormalTex.colorSpace = THREE.SRGBColorSpace;
+    const girlDollHorrorTex = texLoader.load('/assets/girl_with_doll_horror.png');
+    girlDollHorrorTex.colorSpace = THREE.SRGBColorSpace;
+    this.girlDollNormalTex = girlDollNormalTex;
+    this.girlDollHorrorTex = girlDollHorrorTex;
+
+    const rPicGroup = new THREE.Group();
+    const rPicW = 1.05;
+    const rPicH = 1.32;
+    const rPicFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(rPicW + 0.14, rPicH + 0.14, 0.06),
+      darkStudyWoodMat
+    );
+    rPicGroup.add(rPicFrame);
+
+    const rPicMat = new THREE.MeshStandardMaterial({
+      map: girlDollNormalTex,
+      roughness: 0.72,
+    });
+    this.studyDollPortraitMat = rPicMat;
+    const rPicCanvas = new THREE.Mesh(new THREE.PlaneGeometry(rPicW, rPicH), rPicMat);
+    rPicCanvas.position.z = 0.036;
+    rPicGroup.add(rPicCanvas);
+
+    rPicGroup.rotation.y = Math.PI / 2;
+    rPicGroup.position.set(-17.15, floorY + 2.15, -9.6);
+    this.studyDollPortraitPos = new THREE.Vector3(-17.15, floorY + 2.15, -9.6);
+    hall.add(rPicGroup);
 
     // Hanging wrought-iron chandelier in the center of the study
     const stChand = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.03, 8, 16), darkStudyWoodMat);
@@ -4535,6 +4567,41 @@ export class NightForestWorld {
     const pos = new THREE.Vector3();
     this.clockObject.getWorldPosition(pos);
     return pos;
+  }
+
+  getPianoWorldPosition() {
+    if (!this.pianoObject) return null;
+    const pos = new THREE.Vector3();
+    this.pianoObject.getWorldPosition(pos);
+    return pos;
+  }
+
+  isLookingAtStudyDollPortrait(camera, playerPos, floorY = 0.92) {
+    if (!this.studyDollPortraitPos || floorY >= 3.5) return false;
+    const lx = playerPos.x - this.buildingGroup.position.x;
+    const lz = playerPos.z - this.buildingGroup.position.z;
+    // Must be inside Room 3 (Doll Room / Girl's Study)
+    if (lz >= -5.2 || lx < -17.3 || lx > -9.6) return false;
+
+    const targetWorld = new THREE.Vector3(
+      this.buildingGroup.position.x + this.studyDollPortraitPos.x,
+      this.buildingGroup.position.y + this.studyDollPortraitPos.y,
+      this.buildingGroup.position.z + this.studyDollPortraitPos.z
+    );
+    const toTarget = targetWorld.sub(camera.position);
+    const dist = toTarget.length();
+    if (dist > 7.8) return false;
+
+    toTarget.normalize();
+    const camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    return camDir.dot(toTarget) >= 0.84;
+  }
+
+  swapStudyDollPortraitToHorror() {
+    if (!this.studyDollPortraitMat || !this.girlDollHorrorTex) return;
+    this.studyDollPortraitMat.map = this.girlDollHorrorTex;
+    this.studyDollPortraitMat.needsUpdate = true;
   }
 
   triggerChandelierFall() {

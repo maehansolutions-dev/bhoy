@@ -43,6 +43,11 @@ export class AudioManager {
     this.clockTickAudio.volume = 0;
     this.clockTickAudio.preload = 'auto';
 
+    this.pianoStrumAudio = new Audio('/sounds/pianostrum.mpeg');
+    this.pianoStrumAudio.volume = 0.95;
+    this.pianoStrumAudio.preload = 'auto';
+    this.pianoStrumBuffer = null;
+
     this.isInsideMansion = false;
 
     this.isStarted = false;
@@ -71,6 +76,16 @@ export class AudioManager {
         .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
         .then((decoded) => {
           if (decoded) this.clockChimeBuffer = decoded;
+        })
+        .catch(() => {});
+    }
+
+    if (this.ctx && !this.pianoStrumBuffer) {
+      fetch('/sounds/pianostrum.mpeg')
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
+        .then((decoded) => {
+          if (decoded) this.pianoStrumBuffer = decoded;
         })
         .catch(() => {});
     }
@@ -163,6 +178,29 @@ export class AudioManager {
   playChandelierCrash() {
     this.chandelierAudio.currentTime = 0;
     this.chandelierAudio.play().catch(() => {});
+  }
+
+  playPianoStrum(distance = null) {
+    let vol = 0.95;
+    if (distance !== null) {
+      vol = Math.max(0.65, Math.min(1.0, 1.0 - Math.max(0, distance - 4) / 36));
+    }
+    if (this.ctx && this.pianoStrumBuffer) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pianoStrumBuffer;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+      src.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(0);
+      return;
+    }
+    this.pianoStrumAudio.volume = vol;
+    this.pianoStrumAudio.currentTime = 0;
+    this.pianoStrumAudio.play().catch(() => {});
   }
 
   playTempleBell() {

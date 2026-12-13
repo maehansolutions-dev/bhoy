@@ -79,6 +79,12 @@
         </div>
       </div>
 
+      <!-- Eye-Blink Shutter Overlay (Haunting Portrait Transition) -->
+      <div id="blink-overlay" class="blink-overlay" aria-hidden="true">
+        <div class="eyelid eyelid-top"></div>
+        <div class="eyelid eyelid-bottom"></div>
+      </div>
+
       <!-- Readable Manuscript Overlay -->
       <div id="manuscript-overlay" class="manuscript-overlay hidden" title="Click to minimize">
         <div class="manuscript-card">
@@ -162,6 +168,8 @@
 
         <!-- On-Screen Action Buttons for Touch/Mouse -->
         <div class="hud-bottom-right">
+          <button id="hide-btn" class="action-btn prompt-highlight hidden">HIDE [H]</button>
+          <button id="cupboard-btn" class="action-btn prompt-highlight hidden">OPEN ALMIRAH [O]</button>
           <button id="open-door-btn" class="action-btn hidden">OPEN DOOR [Ctrl+B]</button>
           <button id="run-hold-btn" class="action-btn hidden">HOLD: RUN</button>
           <button id="headlight-btn" class="action-btn">LIGHT [F]</button>
