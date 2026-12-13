@@ -53,6 +53,14 @@ export class AudioManager {
     this.cupboardThudAudio.preload = 'auto';
     this.cupboardThudBuffer = null;
 
+    this.cryingAudio = new Audio('/sounds/crying_sound.mpeg');
+    this.cryingAudio.loop = true;
+    this.cryingAudio.volume = 0;
+    this.cryingAudio.preload = 'auto';
+    this.cryingBuffer = null;
+    this.cryingSource = null;
+    this.cryingGain = null;
+
     this.isInsideMansion = false;
 
     this.isStarted = false;
@@ -104,6 +112,16 @@ export class AudioManager {
         })
         .catch(() => {});
     }
+
+    if (this.ctx && !this.cryingBuffer) {
+      fetch('/sounds/crying_sound.mpeg')
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
+        .then((decoded) => {
+          if (decoded) this.cryingBuffer = decoded;
+        })
+        .catch(() => {});
+    }
   }
 
   startScooterEngine() {
@@ -140,6 +158,8 @@ export class AudioManager {
       this.mansionAudio.pause();
       this.clockTickAudio.volume = 0;
       this.clockTickAudio.pause();
+      this.cryingAudio.volume = 0;
+      this.cryingAudio.pause();
       this.envAudio.volume = 0.55;
     }
   }
@@ -234,6 +254,54 @@ export class AudioManager {
     }
     this.cupboardThudAudio.currentTime = 0;
     this.cupboardThudAudio.play().catch(() => {});
+  }
+
+  updateBlockedRoomWeeping(inBlockedRoom, distToFigure = null) {
+    if (!inBlockedRoom) {
+      if (this.cryingSource) {
+        try {
+          this.cryingSource.stop();
+        } catch {}
+        this.cryingSource.disconnect();
+        this.cryingSource = null;
+        this.cryingGain = null;
+      }
+      if (!this.cryingAudio.paused) {
+        this.cryingAudio.volume = 0;
+        this.cryingAudio.pause();
+      }
+      return;
+    }
+    const targetVol =
+      distToFigure !== null
+        ? Math.max(0.42, Math.min(0.95, 1.0 - Math.max(0, distToFigure - 0.8) / 7.0))
+        : 0.78;
+
+    if (this.ctx && this.cryingBuffer) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (!this.cryingSource) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.cryingBuffer;
+        src.loop = true;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(targetVol, this.ctx.currentTime);
+        src.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(0);
+        this.cryingSource = src;
+        this.cryingGain = gain;
+      } else if (this.cryingGain) {
+        this.cryingGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.08);
+      }
+      return;
+    }
+
+    this.cryingAudio.volume = targetVol;
+    if (this.cryingAudio.paused) {
+      this.cryingAudio.play().catch(() => {});
+    }
   }
 
   playTempleBell() {

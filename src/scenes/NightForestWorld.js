@@ -60,6 +60,8 @@ export class NightForestWorld {
     this.studyDollAnchor = null;
     this.studyDollState = 'cupboard';
     this.studyFloorY = 0.92;
+    this.weepingFigureGroup = null;
+    this.weepingFigureLocalPos = null;
     this.studyCupboardOpen = false;
     this.studyCupboardProgress = 0;
     this.studyLeftDoorPivot = null;
@@ -1873,9 +1875,18 @@ export class NightForestWorld {
     uAdjSeg2.rotation.y = -Math.PI / 2;
     uAdjSeg2.position.set(-7.22, topY + uRoomWallH * 0.5, 9.65);
     hall.add(uAdjSeg2);
-    const uAdjChest = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.65), galTrimMat);
-    uAdjChest.position.set(-11.4, topY + 0.36, 9.5);
-    hall.add(uAdjChest);
+    // Blocked Room: Antique Wooden Armchair & Human-Sized Weeping Figure in the left corner
+    const blockedArmchair = this._createAntiqueArmchair();
+    blockedArmchair.position.set(-11.45, topY, 9.45);
+    blockedArmchair.rotation.y = Math.PI * 0.28;
+    hall.add(blockedArmchair);
+
+    const weepingFig = this._createWeepingFigure();
+    weepingFig.position.set(-7.85, topY, 9.85);
+    weepingFig.rotation.y = -Math.PI * 0.75;
+    this.weepingFigureGroup = weepingFig;
+    this.weepingFigureLocalPos = new THREE.Vector3(-7.85, topY, 9.85);
+    hall.add(weepingFig);
 
     // Single Hanging Brass & Glass Pendant Light in the inner upper room (matches kitchen pendant design)
     const uInnerGlassMat = new THREE.MeshStandardMaterial({
@@ -2072,6 +2083,8 @@ export class NightForestWorld {
     this.studyDollAnchor = null;
     this.studyDollState = 'cupboard';
     this.studyFloorY = 0.92;
+    this.weepingFigureGroup = null;
+    this.weepingFigureLocalPos = null;
     const hallAlmirah = this._createHideableAlmirah();
     hallAlmirah.group.position.set(2.85, floorY, -5.02);
     hallAlmirah.group.rotation.y = 0;
@@ -3878,8 +3891,8 @@ export class NightForestWorld {
       { x: -15.05, y: floorY, z: 6.35, rotY: -Math.PI / 2 },
       // 3. Just beside the Grandfather Clock near the front entrance
       { x: clockX, y: floorY, z: clockZ, rotY: Math.PI / 2 },
-      // 4. Upper Floor Balcony Railing End (back against endCapRail, facing down the gallery)
-      { x: 1.62, y: topY, z: 4.4, rotY: Math.PI / 2 },
+      // 4. Shifted into the Blocked Room against the z = 5.52 wall (next to the door frame, facing into room)
+      { x: -8.45, y: topY, z: 5.85, rotY: Math.PI },
     ];
     const extraShelves = [];
     for (const spot of extraShelfSpots) {
@@ -4545,6 +4558,11 @@ export class NightForestWorld {
     const lz = worldZ - this.buildingGroup.position.z;
     let best = null;
     let bestDist = 2.6;
+    if (this.weepingFigureGroup) {
+      this.weepingFigureGroup.scale.y = 1 + Math.sin(time * 4.4) * 0.018;
+      this.weepingFigureGroup.rotation.z = Math.sin(time * 3.1) * 0.014;
+    }
+
     for (const h of this.hideSpots) {
       if (Math.abs(h.localY - floorY) > 1.5) continue;
       const dist = Math.hypot(lx - h.localX, lz - h.localZ);
@@ -4594,6 +4612,271 @@ export class NightForestWorld {
     const pos = new THREE.Vector3();
     this.pianoObject.getWorldPosition(pos);
     return pos;
+  }
+
+  getWeepingFigureWorldPosition() {
+    if (!this.weepingFigureLocalPos) return null;
+    return new THREE.Vector3(
+      this.buildingGroup.position.x + this.weepingFigureLocalPos.x,
+      this.buildingGroup.position.y + this.weepingFigureLocalPos.y,
+      this.buildingGroup.position.z + this.weepingFigureLocalPos.z
+    );
+  }
+
+  _createAntiqueArmchair() {
+    const group = new THREE.Group();
+    const tex = new THREE.TextureLoader().load('/assets/armchair_tex.jpg');
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const woodMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72 });
+    const darkCarvedMat = new THREE.MeshStandardMaterial({ color: 0x26150c, roughness: 0.78 });
+    const cushionMat = new THREE.MeshStandardMaterial({ color: 0x451414, map: tex, roughness: 0.9 });
+
+    // 4 turned legs & stretcher rails
+    for (const [lx, lz] of [
+      [-0.32, 0.3],
+      [0.32, 0.3],
+      [-0.32, -0.3],
+      [0.32, -0.3],
+    ]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.024, 0.42, 10), darkCarvedMat);
+      leg.position.set(lx, 0.21, lz);
+      group.add(leg);
+    }
+
+    // Seat frame & plush seat cushion
+    const seatFrame = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.68), woodMat);
+    seatFrame.position.set(0, 0.43, 0);
+    group.add(seatFrame);
+    const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.09, 0.6), cushionMat);
+    seatCushion.position.set(0, 0.51, 0.02);
+    group.add(seatCushion);
+
+    // Tall carved backrest & upholstered back panel
+    const backFrame = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.74, 0.08), woodMat);
+    backFrame.position.set(0, 0.84, -0.31);
+    backFrame.rotation.x = -0.08;
+    group.add(backFrame);
+    const backCushion = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.6, 0.06), cushionMat);
+    backCushion.position.set(0, 0.84, -0.26);
+    backCushion.rotation.x = -0.08;
+    group.add(backCushion);
+    const crownCrest = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 16, Math.PI), darkCarvedMat);
+    crownCrest.position.set(0, 1.2, -0.34);
+    group.add(crownCrest);
+
+    // Curved wooden armrests & vertical supports
+    for (const ax of [-0.34, 0.34]) {
+      const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.055, 0.64), woodMat);
+      armRest.position.set(ax, 0.68, 0.01);
+      group.add(armRest);
+      const armPost = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.26, 8), darkCarvedMat);
+      armPost.position.set(ax, 0.56, 0.28);
+      group.add(armPost);
+    }
+    return group;
+  }
+
+  _createWeepingFigure() {
+    const group = new THREE.Group();
+
+    // Procedural cracked antique wooden skin texture (lightweight canvas, 0 extra asset size)
+    const skinCanvas = document.createElement('canvas');
+    skinCanvas.width = 128;
+    skinCanvas.height = 128;
+    const sctx = skinCanvas.getContext('2d');
+    sctx.fillStyle = '#c89358';
+    sctx.fillRect(0, 0, 128, 128);
+    sctx.strokeStyle = 'rgba(42, 22, 10, 0.72)';
+    sctx.lineWidth = 1.1;
+    for (let i = 0; i < 28; i++) {
+      sctx.beginPath();
+      let cx = Math.random() * 128;
+      let cy = Math.random() * 128;
+      sctx.moveTo(cx, cy);
+      for (let s = 0; s < 4; s++) {
+        cx += (Math.random() - 0.5) * 26;
+        cy += (Math.random() - 0.5) * 26;
+        sctx.lineTo(cx, cy);
+      }
+      sctx.stroke();
+    }
+    const skinTex = new THREE.CanvasTexture(skinCanvas);
+    skinTex.colorSpace = THREE.SRGBColorSpace;
+
+    // Procedural red & gold-embroidered saree fabric texture
+    const sareeCanvas = document.createElement('canvas');
+    sareeCanvas.width = 128;
+    sareeCanvas.height = 128;
+    const fctx = sareeCanvas.getContext('2d');
+    fctx.fillStyle = '#7c1012';
+    fctx.fillRect(0, 0, 128, 128);
+    fctx.fillStyle = '#c79634';
+    fctx.fillRect(0, 108, 128, 14);
+    for (let x = 8; x < 128; x += 24) {
+      for (let y = 16; y < 100; y += 26) {
+        fctx.beginPath();
+        fctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        fctx.fill();
+      }
+    }
+    const sareeTex = new THREE.CanvasTexture(sareeCanvas);
+    sareeTex.colorSpace = THREE.SRGBColorSpace;
+
+    const woodSkinMat = new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.72 });
+    const sareeMat = new THREE.MeshStandardMaterial({ map: sareeTex, roughness: 0.85 });
+    const blouseMat = new THREE.MeshStandardMaterial({ color: 0x700e11, roughness: 0.86 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a438, metalness: 0.84, roughness: 0.26 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x16110e, roughness: 0.92 });
+    const altaMat = new THREE.MeshStandardMaterial({ color: 0x991212, roughness: 0.7 });
+
+    // Seated hips & pleated red-and-gold saree base resting on the floor
+    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.24, 16), sareeMat);
+    pelvis.position.set(0, 0.12, 0.04);
+    group.add(pelvis);
+
+    const waistBelt = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.018, 8, 20), goldMat);
+    waistBelt.rotation.x = Math.PI / 2;
+    waistBelt.position.set(0, 0.24, 0.03);
+    group.add(waistBelt);
+
+    // Bent knees pulled up toward the wall (-Z) & tucked shins/feet
+    for (const side of [-1, 1]) {
+      const legPivot = new THREE.Group();
+      legPivot.position.set(side * 0.13, 0.12, -0.02);
+
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.072, 0.42, 10), sareeMat);
+      thigh.rotation.x = -0.78;
+      thigh.position.set(0, 0.14, -0.14);
+      legPivot.add(thigh);
+
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), sareeMat);
+      knee.position.set(0, 0.31, -0.28);
+      legPivot.add(knee);
+
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.36, 10), woodSkinMat);
+      shin.rotation.x = 0.22;
+      shin.position.set(0, 0.16, -0.32);
+      legPivot.add(shin);
+
+      const anklet = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.011, 6, 14), goldMat);
+      anklet.rotation.x = Math.PI / 2;
+      anklet.position.set(0, 0.05, -0.34);
+      legPivot.add(anklet);
+
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.16), woodSkinMat);
+      foot.position.set(0, 0.025, -0.38);
+      legPivot.add(foot);
+
+      const toeTip = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.035, 0.045), altaMat);
+      toeTip.position.set(0, 0.02, -0.45);
+      legPivot.add(toeTip);
+
+      group.add(legPivot);
+    }
+
+    // Hunched upper torso leaning forward (-Z) with back (+Z) turned to player
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.set(0, 0.24, 0.03);
+    torsoGroup.rotation.x = -0.46;
+    group.add(torsoGroup);
+
+    const torsoCore = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.48, 14), blouseMat);
+    torsoCore.position.y = 0.24;
+    torsoGroup.add(torsoCore);
+
+    // Open-back keyhole wooden skin patch & red tie strings visible from behind (+Z)
+    const backSkinPatch = new THREE.Mesh(new THREE.CircleGeometry(0.105, 14), woodSkinMat);
+    backSkinPatch.position.set(0, 0.31, 0.185);
+    torsoGroup.add(backSkinPatch);
+
+    const tieKnot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), blouseMat);
+    tieKnot.position.set(0, 0.4, 0.195);
+    torsoGroup.add(tieKnot);
+
+    // Gold-bordered saree pallu sash draped diagonally across the back
+    const palluSash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.035), sareeMat);
+    palluSash.position.set(-0.04, 0.25, 0.182);
+    palluSash.rotation.z = -0.42;
+    torsoGroup.add(palluSash);
+
+    const palluTrim = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.52, 0.04), goldMat);
+    palluTrim.position.set(0.015, 0.25, 0.184);
+    palluTrim.rotation.z = -0.42;
+    torsoGroup.add(palluTrim);
+
+    // Jointed wooden arms reaching forward and wrapping around her pulled-up knees
+    for (const side of [-1, 1]) {
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), blouseMat);
+      shoulder.position.set(side * 0.21, 0.43, 0);
+      torsoGroup.add(shoulder);
+
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.28, 10), woodSkinMat);
+      upperArm.rotation.x = -1.05;
+      upperArm.rotation.z = side * -0.18;
+      upperArm.position.set(side * 0.22, 0.34, -0.12);
+      torsoGroup.add(upperArm);
+
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), woodSkinMat);
+      elbow.position.set(side * 0.2, 0.23, -0.24);
+      torsoGroup.add(elbow);
+
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.26, 10), woodSkinMat);
+      forearm.rotation.z = side * 1.15;
+      forearm.rotation.y = side * -0.35;
+      forearm.position.set(side * 0.11, 0.2, -0.31);
+      torsoGroup.add(forearm);
+
+      const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 6, 12), goldMat);
+      bangle.rotation.y = Math.PI / 2;
+      bangle.position.set(side * 0.05, 0.18, -0.33);
+      torsoGroup.add(bangle);
+    }
+
+    // Bowed head with dark hair, chignon bun, gold hairpiece & dangling jhumkas
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.51, -0.02);
+    headPivot.rotation.x = -0.62;
+    torsoGroup.add(headPivot);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.12, 10), woodSkinMat);
+    neck.position.y = 0.04;
+    headPivot.add(neck);
+
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 16), hairMat);
+    skull.position.y = 0.2;
+    headPivot.add(skull);
+
+    // Chignon bun at the back of the head (+Z) ringed with gold beads
+    const hairBun = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), hairMat);
+    hairBun.position.set(0, 0.14, 0.155);
+    headPivot.add(hairBun);
+
+    const bunRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.012, 8, 16), goldMat);
+    bunRing.position.set(0, 0.15, 0.155);
+    headPivot.add(bunRing);
+
+    // Red-and-gold fan crown hairpiece on top of the head
+    const crownFan = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.05, 0.035, 12, 1, false, 0, Math.PI),
+      blouseMat
+    );
+    crownFan.rotation.z = Math.PI / 2;
+    crownFan.rotation.y = Math.PI / 2;
+    crownFan.position.set(0, 0.35, 0.04);
+    headPivot.add(crownFan);
+
+    const crownTrim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 6, 14, Math.PI), goldMat);
+    crownTrim.position.set(0, 0.35, 0.04);
+    headPivot.add(crownTrim);
+
+    // Gold jhumka bell earrings on both sides
+    for (const side of [-1, 1]) {
+      const jhumka = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.055, 10), goldMat);
+      jhumka.position.set(side * 0.165, 0.11, 0.03);
+      headPivot.add(jhumka);
+    }
+
+    return group;
   }
 
   isLookingAtStudyDollPortrait(camera, playerPos, floorY = 0.92) {
@@ -4805,6 +5088,11 @@ export class NightForestWorld {
           d.group.position.z = -0.36 * d.progress;
         }
       }
+    }
+
+    if (this.weepingFigureGroup) {
+      this.weepingFigureGroup.scale.y = 1 + Math.sin(time * 4.4) * 0.018;
+      this.weepingFigureGroup.rotation.z = Math.sin(time * 3.1) * 0.014;
     }
 
     for (const h of this.hideSpots) {

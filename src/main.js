@@ -915,6 +915,15 @@ class HorrorGame {
         : null;
       this.audio.updateClockTick(insideManor, distToClock, this.interiorFloorY < 3.5);
 
+      const blx = this.playerPos.x - mansionBaseX;
+      const blz = this.playerPos.z - MANSION_Z;
+      const inBlockedRoom = this.interiorFloorY >= 3.5 && blx < -7.2 && blz >= 5.5 && blz <= 10.5;
+      const weepPos = this.world.getWeepingFigureWorldPosition();
+      const distToWeep = weepPos
+        ? Math.hypot(this.playerPos.x - weepPos.x, this.playerPos.z - weepPos.z)
+        : null;
+      this.audio.updateBlockedRoomWeeping(inBlockedRoom, distToWeep);
+
       if (this.clockChimeNoticeTimer > 0) {
         this.clockChimeNoticeTimer = Math.max(0, this.clockChimeNoticeTimer - dt);
       }
@@ -1099,12 +1108,14 @@ class HorrorGame {
       this.interiorFloorY = 0.92;
       const climb = Math.min(0.95, (stairStart - this.playerPos.x) * 0.28);
       eyeHeight += climb;
+      this.audio.updateBlockedRoomWeeping(false);
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
       this.collectBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
     } else {
       this.interiorFloorY = 0.92;
+      this.audio.updateBlockedRoomWeeping(false);
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
       this.collectBtn?.classList.add('hidden');
