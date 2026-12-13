@@ -57,6 +57,9 @@ export class NightForestWorld {
     this.girlDollNormalTex = null;
     this.girlDollHorrorTex = null;
     this.studyDollPortraitPos = null;
+    this.studyDollAnchor = null;
+    this.studyDollState = 'cupboard';
+    this.studyFloorY = 0.92;
     this.studyCupboardOpen = false;
     this.studyCupboardProgress = 0;
     this.studyLeftDoorPivot = null;
@@ -2066,6 +2069,9 @@ export class NightForestWorld {
     this.girlDollNormalTex = null;
     this.girlDollHorrorTex = null;
     this.studyDollPortraitPos = null;
+    this.studyDollAnchor = null;
+    this.studyDollState = 'cupboard';
+    this.studyFloorY = 0.92;
     const hallAlmirah = this._createHideableAlmirah();
     hallAlmirah.group.position.set(2.85, floorY, -5.02);
     hallAlmirah.group.rotation.y = 0;
@@ -3344,8 +3350,11 @@ export class NightForestWorld {
 
     // Load the main scary object: objects/indian-doll.glb seated/standing in the middle of the cupboard
     const dollAnchor = new THREE.Group();
-    dollAnchor.position.set(0, 0.74, 0.08);
-    wardrobe.add(dollAnchor);
+    dollAnchor.position.set(-13.9, floorY + 0.74, -11.97);
+    this.studyDollAnchor = dollAnchor;
+    this.studyDollState = 'cupboard';
+    this.studyFloorY = floorY;
+    hall.add(dollAnchor);
     this.loader
       .loadAsync('/objects/indian-doll.glb')
       .then((gltf) => {
@@ -4613,6 +4622,54 @@ export class NightForestWorld {
     if (!this.studyDollPortraitMat || !this.girlDollHorrorTex) return;
     this.studyDollPortraitMat.map = this.girlDollHorrorTex;
     this.studyDollPortraitMat.needsUpdate = true;
+  }
+
+  moveStudyDollToFloor() {
+    this.studyCupboardOpen = false;
+    this.studyCupboardProgress = 0;
+    if (this.studyLeftDoorPivot && this.studyRightDoorPivot) {
+      this.studyLeftDoorPivot.rotation.y = 0;
+      this.studyRightDoorPivot.rotation.y = 0;
+    }
+    if (this.studyCupboardLight) {
+      this.studyCupboardLight.intensity = 0;
+    }
+    if (this.studyDollAnchor) {
+      // YXZ: R_x(-PI/2) puts face +Y (up) and head -Z; R_y(PI) flips head to +Z (into room) while keeping face +Y (up)
+      this.studyDollAnchor.position.set(-13.9, this.studyFloorY + 0.18, -11.42);
+      this.studyDollAnchor.rotation.order = 'YXZ';
+      this.studyDollAnchor.rotation.set(-Math.PI * 0.48, Math.PI + 0.18, 0.08);
+    }
+    this.studyDollState = 'floor';
+  }
+
+  moveStudyDollToDoorpost() {
+    if (this.studyDollAnchor) {
+      // Lying on the right doorpost with head pointing +Z into the hall and face pointing UP (+Y)
+      this.studyDollAnchor.position.set(-12.95, this.studyFloorY + 0.18, -5.32);
+      this.studyDollAnchor.rotation.order = 'YXZ';
+      this.studyDollAnchor.rotation.set(-Math.PI * 0.46, Math.PI - 0.22, 0.08);
+    }
+    this.studyDollState = 'doorpost';
+  }
+
+  isLookingAtDoorpostDoll(camera, playerPos, floorY = 0.92) {
+    if (this.studyDollState !== 'doorpost' || !this.studyDollAnchor || floorY >= 3.5) return false;
+    const lx = playerPos.x - this.buildingGroup.position.x;
+    const lz = playerPos.z - this.buildingGroup.position.z;
+    if (lz < -5.2) return false;
+
+    const targetWorld = new THREE.Vector3();
+    this.studyDollAnchor.getWorldPosition(targetWorld);
+    targetWorld.y += 0.12;
+    const toTarget = targetWorld.sub(camera.position);
+    const dist = toTarget.length();
+    if (dist > 10.5) return false;
+
+    toTarget.normalize();
+    const camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    return camDir.dot(toTarget) >= 0.78;
   }
 
   triggerChandelierFall() {

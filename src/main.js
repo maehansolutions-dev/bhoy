@@ -48,6 +48,8 @@ class HorrorGame {
     this.manuscriptOpen = false;
     this.studyPortraitBlinkState = 'idle';
     this.studyPortraitWatchTimer = 0;
+    this.dollHauntStage = 0;
+    this.hallExitX = null;
     this.collectedArtifacts = new Set();
     this.raycaster = new THREE.Raycaster();
     this.hideState = null;
@@ -406,6 +408,9 @@ class HorrorGame {
         this.audio.playDoorCreak();
         if (opened) {
           this.cupboardRevealed = true;
+          if (this.dollHauntStage === 0) {
+            this.dollHauntStage = 1;
+          }
           const pianoPos = this.world.getPianoWorldPosition();
           const pianoDist = pianoPos
             ? Math.hypot(this.playerPos.x - pianoPos.x, this.playerPos.z - pianoPos.z)
@@ -922,6 +927,34 @@ class HorrorGame {
           }
         } else {
           this.studyPortraitWatchTimer = Math.max(0, this.studyPortraitWatchTimer - dt * 0.5);
+        }
+      }
+
+      if (this.interiorFloorY < 3.5) {
+        const hlx = this.playerPos.x - mansionBaseX;
+        const hlz = this.playerPos.z - MANSION_Z;
+        if (this.dollHauntStage === 1 && hlz < -5.5 && hlz >= -7.8) {
+          this.dollHauntStage = 2;
+          this.audio.playCupboardThud();
+          this.world.moveStudyDollToFloor();
+        } else if (this.dollHauntStage === 2 && hlz > -4.8) {
+          if (this.hallExitX === null) {
+            this.hallExitX = hlx;
+          } else if (Math.abs(hlx - this.hallExitX) >= 1.15) {
+            this.dollHauntStage = 3;
+            this.audio.playDoorCreak();
+            this.world.moveStudyDollToDoorpost();
+          }
+        } else if (
+          this.dollHauntStage === 3 &&
+          this.world.isLookingAtDoorpostDoll(this.camera, this.playerPos, this.interiorFloorY)
+        ) {
+          this.dollHauntStage = 4;
+          const pianoPos = this.world.getPianoWorldPosition();
+          const pianoDist = pianoPos
+            ? Math.hypot(this.playerPos.x - pianoPos.x, this.playerPos.z - pianoPos.z)
+            : null;
+          this.audio.playPianoStrum(pianoDist);
         }
       }
 

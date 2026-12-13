@@ -48,6 +48,11 @@ export class AudioManager {
     this.pianoStrumAudio.preload = 'auto';
     this.pianoStrumBuffer = null;
 
+    this.cupboardThudAudio = new Audio('/sounds/cupbaord_door_close.mp3');
+    this.cupboardThudAudio.volume = 0.95;
+    this.cupboardThudAudio.preload = 'auto';
+    this.cupboardThudBuffer = null;
+
     this.isInsideMansion = false;
 
     this.isStarted = false;
@@ -86,6 +91,16 @@ export class AudioManager {
         .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
         .then((decoded) => {
           if (decoded) this.pianoStrumBuffer = decoded;
+        })
+        .catch(() => {});
+    }
+
+    if (this.ctx && !this.cupboardThudBuffer) {
+      fetch('/sounds/cupbaord_door_close.mp3')
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
+        .then((decoded) => {
+          if (decoded) this.cupboardThudBuffer = decoded;
         })
         .catch(() => {});
     }
@@ -201,6 +216,24 @@ export class AudioManager {
     this.pianoStrumAudio.volume = vol;
     this.pianoStrumAudio.currentTime = 0;
     this.pianoStrumAudio.play().catch(() => {});
+  }
+
+  playCupboardThud() {
+    if (this.ctx && this.cupboardThudBuffer) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.cupboardThudBuffer;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.95, this.ctx.currentTime);
+      src.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(0);
+      return;
+    }
+    this.cupboardThudAudio.currentTime = 0;
+    this.cupboardThudAudio.play().catch(() => {});
   }
 
   playTempleBell() {
