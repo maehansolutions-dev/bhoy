@@ -70,6 +70,11 @@ class HorrorGame {
     this.openDoorBtn = document.getElementById('open-door-btn');
     this.hideBtn = document.getElementById('hide-btn');
     this.cupboardBtn = document.getElementById('cupboard-btn');
+    this.collectBtn = document.getElementById('collect-btn');
+    this.drawerBtns = document.getElementById('drawer-btns');
+    this.drawerBtn0 = document.getElementById('drawer-btn-0');
+    this.drawerBtn1 = document.getElementById('drawer-btn-1');
+    this.drawerBtn2 = document.getElementById('drawer-btn-2');
     this.scooterCockpit = document.getElementById('scooter-cockpit');
     this.dashNeedle = document.getElementById('dash-needle');
     this.dashOdo = document.getElementById('dash-odo');
@@ -334,6 +339,18 @@ class HorrorGame {
         this.controls.onToggleCupboard?.();
       });
     }
+    if (this.collectBtn) {
+      this.collectBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controls.onCollectArtifact?.();
+      });
+    }
+    [this.drawerBtn0, this.drawerBtn1, this.drawerBtn2].forEach((btn, idx) => {
+      btn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controls.onToggleDrawer?.(idx);
+      });
+    });
 
     this.controls.onCollectArtifact = () => {
       if (
@@ -737,6 +754,8 @@ class HorrorGame {
         this.hideBtn.classList.remove('hidden');
       }
       this.cupboardBtn?.classList.add('hidden');
+      this.collectBtn?.classList.add('hidden');
+      this.drawerBtns?.classList.add('hidden');
       this.openDoorBtn.classList.add('hidden');
       this.hudStance.textContent = 'HIDING';
       return;
@@ -941,6 +960,31 @@ class HorrorGame {
         }
       }
 
+      const nearbyShelf = this.world.getNearestDrawerShelf(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      const openArtNow = this.world.getCollectibleArtifactInOpenDrawer(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (this.drawerBtns) {
+        if (!nearestRoomDoor && nearbyShelf) {
+          this.drawerBtns.classList.remove('hidden');
+        } else {
+          this.drawerBtns.classList.add('hidden');
+        }
+      }
+      if (this.collectBtn) {
+        if (!nearestRoomDoor && openArtNow && this.hasDiscoveredManuscript3) {
+          this.collectBtn.classList.remove('hidden');
+        } else {
+          this.collectBtn.classList.add('hidden');
+        }
+      }
+
       if (nearestRoomDoor && nearestRoomDoor.locked) {
         this.openDoorBtn.classList.add('hidden');
         this.hudObjective.textContent = 'This door is locked.';
@@ -985,7 +1029,7 @@ class HorrorGame {
             this.interiorFloorY
           );
           if (openArt && this.hasDiscoveredManuscript3) {
-            this.hudObjective.textContent = 'Press F3 to collect artifact';
+            this.hudObjective.textContent = 'Press C to collect artifact';
           } else if (openMs) {
             this.hudObjective.textContent = 'Click on the manuscript to read';
           } else if (hideSpot) {
@@ -1024,10 +1068,14 @@ class HorrorGame {
       eyeHeight += climb;
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
+      this.collectBtn?.classList.add('hidden');
+      this.drawerBtns?.classList.add('hidden');
     } else {
       this.interiorFloorY = 0.92;
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
+      this.collectBtn?.classList.add('hidden');
+      this.drawerBtns?.classList.add('hidden');
     }
 
     const nearDoor = onStairsCorridor && this.playerPos.x <= cx + MANSION_OFFSET_X + 9.5;
@@ -1061,12 +1109,12 @@ class HorrorGame {
     }
     if (id === 'manuscript_3' || src.includes('manuscript_3')) {
       this.hasDiscoveredManuscript3 = true;
-    }
-    if (!this.hasReadManuscript) {
-      this.hasReadManuscript = true;
-      this.hudDefaultTop?.classList.add('hidden');
-      this.hudChecklist?.classList.remove('hidden');
-      this._refreshChecklistUI();
+      if (!this.hasReadManuscript) {
+        this.hasReadManuscript = true;
+        this.hudDefaultTop?.classList.add('hidden');
+        this.hudChecklist?.classList.remove('hidden');
+        this._refreshChecklistUI();
+      }
     }
   }
 
@@ -1101,11 +1149,11 @@ class HorrorGame {
     this.blinkOverlay.classList.add('closing', 'closed');
     setTimeout(() => {
       this.world.swapStudyDollPortraitToHorror();
-    }, 850);
+    }, 2000);
     setTimeout(() => {
       this.blinkOverlay.classList.remove('closing', 'closed');
       this.studyPortraitBlinkState = 'done';
-    }, 1350);
+    }, 3100);
   }
 
   _loop(now) {

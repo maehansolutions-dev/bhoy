@@ -64,9 +64,8 @@ export class JoystickController {
       if (e.code === 'KeyO' && !e.repeat && this.onToggleCupboard) {
         this.onToggleCupboard();
       }
-      if (e.code === 'F3' && !e.repeat) {
-        e.preventDefault();
-        if (this.onCollectArtifact) this.onCollectArtifact();
+      if (e.code === 'KeyC' && !e.repeat && this.onCollectArtifact) {
+        this.onCollectArtifact();
       }
       if (e.code === 'KeyH' && !e.repeat && this.onToggleHide) {
         this.onToggleHide();

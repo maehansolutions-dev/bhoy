@@ -552,6 +552,23 @@ body,
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
 }
 
+.drawer-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.drawer-btns.hidden {
+  display: none;
+}
+
+.drawer-btn {
+  padding: 9px 11px;
+  font-size: 0.74rem;
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #fde68a;
+  background: rgba(15, 23, 42, 0.86);
+}
+
   .controls-hint {
   font-size: 0.75rem;
   color: var(--text-muted);
@@ -945,7 +962,7 @@ body,
   width: 108vw;
   height: 58vh;
   background: #020305;
-  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 1.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .eyelid-top {
@@ -965,7 +982,7 @@ body,
 }
 
 .blink-overlay.closing .eyelid {
-  transition: transform 0.75s cubic-bezier(0.45, 0, 0.65, 1);
+  transition: transform 1.6s cubic-bezier(0.45, 0, 0.65, 1);
 }
 
 .blink-overlay.closed .eyelid-top {

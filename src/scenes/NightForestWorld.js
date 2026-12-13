@@ -3872,7 +3872,7 @@ export class NightForestWorld {
       // 4. Upper Floor Balcony Railing End (back against endCapRail, facing down the gallery)
       { x: 1.62, y: topY, z: 4.4, rotY: Math.PI / 2 },
     ];
-    const extraDrawerSlots = [];
+    const extraShelves = [];
     for (const spot of extraShelfSpots) {
       const extraShelf = this._createThreeDrawerShelf({
         hasAmulet: false,
@@ -3889,44 +3889,55 @@ export class NightForestWorld {
         drawers: extraShelf.drawers,
       };
       this.shelfInstances.push(shelfEntry);
-      extraShelf.drawers.forEach((d, drawerIndex) => {
-        extraDrawerSlots.push({ group: d.group, shelf: shelfEntry, drawerIndex });
-      });
+      extraShelves.push(shelfEntry);
     }
 
-    // Shuffle all 12 non-Puja drawer slots and place the 4 realistic artifacts + Manuscripts 1 & 2 randomly
-    for (let i = extraDrawerSlots.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [extraDrawerSlots[i], extraDrawerSlots[j]] = [extraDrawerSlots[j], extraDrawerSlots[i]];
-    }
+    // Rule: Each of the 4 non-Puja shelves gets 1 of the 4 artifacts in a random drawer
     const ritualArtifacts = [
       { id: 'ash_bowl', name: 'Ritual Black Ash Bowl', mesh: this._createRitualAshBowlArtifact(pujaTexLoader) },
       { id: 'bronze_lighter', name: 'Antique Bronze Lighter', mesh: this._createBronzeLighterArtifact(pujaTexLoader) },
       { id: 'sindoor_box', name: 'Carved Brass Ritual Box', mesh: this._createCarvedSindoorBoxArtifact(pujaTexLoader) },
       { id: 'puppet_cross', name: 'Puppet Cross-Controller', mesh: this._createPuppetCrossArtifact() },
     ];
-    ritualArtifacts.forEach((art, idx) => {
-      const slot = extraDrawerSlots[idx];
-      if (slot) {
+    for (let i = ritualArtifacts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ritualArtifacts[i], ritualArtifacts[j]] = [ritualArtifacts[j], ritualArtifacts[i]];
+    }
+
+    const remainingDrawerSlots = [];
+    extraShelves.forEach((shelfEntry, sIdx) => {
+      const chosenDrawerIdx = Math.floor(Math.random() * 3);
+      const art = ritualArtifacts[sIdx];
+      if (art) {
         art.mesh.position.set(0, -0.09, -0.05);
-        slot.group.add(art.mesh);
+        shelfEntry.drawers[chosenDrawerIdx].group.add(art.mesh);
         this.collectibleArtifacts.push({
           id: art.id,
           name: art.name,
-          shelf: slot.shelf,
-          drawerIndex: slot.drawerIndex,
+          shelf: shelfEntry,
+          drawerIndex: chosenDrawerIdx,
           mesh: art.mesh,
           collected: false,
         });
       }
+      shelfEntry.drawers.forEach((d, dIdx) => {
+        if (dIdx !== chosenDrawerIdx) {
+          remainingDrawerSlots.push({ group: d.group, shelf: shelfEntry, drawerIndex: dIdx });
+        }
+      });
     });
 
+    // Shuffle remaining empty drawer slots and place Manuscripts 1 & 2 randomly
+    for (let i = remainingDrawerSlots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [remainingDrawerSlots[i], remainingDrawerSlots[j]] = [remainingDrawerSlots[j], remainingDrawerSlots[i]];
+    }
     const nonPujaManuscripts = [
       { id: 'manuscript_1', title: 'Zamindar Lineage Scroll', src: '/assets/manuscript_1.jpg' },
       { id: 'manuscript_2', title: 'The Puppeteer Curse Scroll', src: '/assets/manuscript_2.jpg' },
     ];
     nonPujaManuscripts.forEach((ms, idx) => {
-      const slot = extraDrawerSlots[ritualArtifacts.length + idx];
+      const slot = remainingDrawerSlots[idx];
       if (slot) {
         const msMesh = this._createManuscriptInDrawer(pujaTexLoader, ms.src, ms.id, ms.title);
         msMesh.position.set(0, -0.088, -0.04);
