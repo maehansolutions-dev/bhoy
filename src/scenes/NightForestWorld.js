@@ -5035,6 +5035,10 @@ export class NightForestWorld {
       this.weepingFigureLocalPos.set(-7.85, topY, 9.85);
     }
     this.weepingIsStanding = false;
+    if (this.weepingRig?.standingDemonGroup) {
+      this.weepingRig.standingDemonGroup.rotation.set(0, 0, 0);
+      this.weepingRig.standingDemonGroup.position.set(0, 0, 0);
+    }
     this.setWeepingFigurePose(0, 0);
   }
 

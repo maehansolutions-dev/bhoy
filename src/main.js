@@ -43,10 +43,10 @@ class HorrorGame {
     this.manuscriptOverlay = document.getElementById('manuscript-overlay');
     this.manuscriptImg = document.getElementById('manuscript-img');
     this.blinkOverlay = document.getElementById('blink-overlay');
-    this.catchCutsceneOverlay = document.getElementById('catch-cutscene-overlay');
     this.killSwishOverlay = document.getElementById('kill-swish-overlay');
     this.deathScreen = document.getElementById('death-screen');
     this.retryBtn = document.getElementById('retry-btn');
+    this.catchAnim = null;
     this.hasReadManuscript = false;
     this.hasDiscoveredManuscript3 = false;
     this.manuscriptOpen = false;
@@ -1301,48 +1301,131 @@ class HorrorGame {
       document.exitPointerLock?.();
     }
 
-    // 1. Cutscene: demon puppet grows bigger & stoops down on user
-    if (this.catchCutsceneOverlay) {
-      this.catchCutsceneOverlay.classList.remove('hidden');
+    // Ensure flashlight/torch is ON to illuminate the 3D puppet's face
+    this.world.setFlashlightEnabled(true);
+
+    const fg = this.world.weepingFigureGroup;
+    const bx = this.world.buildingGroup.position.x;
+    const bz = this.world.buildingGroup.position.z;
+    const by = this.world.buildingGroup.position.y;
+    const plx = this.playerPos.x - bx;
+    const plz = this.playerPos.z - bz;
+
+    if (fg) {
+      fg.rotation.y = Math.atan2(-(plx - fg.position.x), -(plz - fg.position.z));
+      this.world.setWeepingFigurePose(1, 0);
     }
 
-    // 2. Back in game: 5-second eye-blink shutter effect
-    setTimeout(() => {
-      if (this.catchCutsceneOverlay) {
-        this.catchCutsceneOverlay.classList.add('hidden');
-      }
+    const faceWorldPos = fg
+      ? new THREE.Vector3(bx + fg.position.x, by + fg.position.y + 1.32, bz + fg.position.z)
+      : this.camera.position.clone().add(new THREE.Vector3(0, 0, -1));
+
+    const toCam = new THREE.Vector3(
+      this.camera.position.x - faceWorldPos.x,
+      0,
+      this.camera.position.z - faceWorldPos.z
+    );
+    if (toCam.lengthSq() < 0.001) toCam.set(0, 0, 1);
+    toCam.normalize();
+
+    const targetCamPos = new THREE.Vector3(
+      faceWorldPos.x + toCam.x * 0.85,
+      faceWorldPos.y + 1.18,
+      faceWorldPos.z + toCam.z * 0.85
+    );
+    const lookVec = faceWorldPos.clone().sub(targetCamPos).normalize();
+    const targetYaw = Math.atan2(-lookVec.x, -lookVec.z);
+    const targetPitch = Math.asin(Math.max(-1.1, Math.min(0.9, lookVec.y)));
+
+    // Start with flashlight off/dim, then snap & focus torch onto her face once lifted
+    this.world.setFlashlightEnabled(false);
+
+    this.catchAnim = {
+      timer: 0,
+      startCamPos: this.camera.position.clone(),
+      startYaw: this.playerYaw,
+      startPitch: this.playerPitch,
+      targetCamPos,
+      targetYaw,
+      targetPitch,
+      torchFocused: false,
+      blinkStarted: false,
+      swishStarted: false,
+      deadShown: false,
+    };
+  }
+
+  _updatePuppetCatch(dt) {
+    const ca = this.catchAnim;
+    if (!ca) return;
+    ca.timer += dt;
+
+    // 1. Lift Sneha up into the air & pitch camera down to see her 3D face (0 -> 1.1s)
+    const liftT = Math.min(1, ca.timer / 1.1);
+    const smoothT = liftT * liftT * (3 - 2 * liftT);
+    this.camera.position.lerpVectors(ca.startCamPos, ca.targetCamPos, smoothT);
+
+    // Tilt the puppet's upper body/head upward so she looks up at Sneha while lifting her
+    const demonGrp = this.world.weepingRig?.standingDemonGroup;
+    if (demonGrp) {
+      demonGrp.rotation.x = 0.34 * smoothT;
+      demonGrp.rotation.z = 0;
+    }
+
+    // Subtle struggle shudder once lifted
+    if (ca.timer > 0.9) {
+      this.camera.position.x += Math.sin(ca.timer * 28) * 0.012;
+      this.camera.position.y += Math.cos(ca.timer * 23) * 0.014;
+    }
+
+    let yawDiff = ((ca.targetYaw - ca.startYaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    this.playerYaw = ca.startYaw + yawDiff * smoothT;
+    this.playerPitch = ca.startPitch + (ca.targetPitch - ca.startPitch) * smoothT;
+
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.y = this.playerYaw;
+    this.camera.rotation.x = this.playerPitch;
+    this.camera.rotation.z = 0;
+
+    // 2. Focus torch beam straight onto her face once lifted (1.15s)
+    if (!ca.torchFocused && ca.timer >= 1.15) {
+      ca.torchFocused = true;
+      this.world.setFlashlightEnabled(true);
+    }
+
+    // 3. After holding torch focus on her face, trigger the 5-second eye-blink shutter effect (2.4s)
+    if (!ca.blinkStarted && ca.timer >= 2.4) {
+      ca.blinkStarted = true;
       if (this.blinkOverlay) {
         this.blinkOverlay.classList.add('closing', 'closed');
         setTimeout(() => {
-          this.blinkOverlay.classList.remove('closing', 'closed');
+          this.blinkOverlay?.classList.remove('closing', 'closed');
         }, 3100);
       }
-    }, 2650);
+    }
 
-    // 3. Dark screen + white swish + sounds/kill.mpeg
-    setTimeout(() => {
-      if (this.killSwishOverlay) {
-        this.killSwishOverlay.classList.remove('hidden');
-      }
+    // 4. Dark screen + white swish + sounds/kill.mpeg (7.4s)
+    if (!ca.swishStarted && ca.timer >= 7.4) {
+      ca.swishStarted = true;
+      this.killSwishOverlay?.classList.remove('hidden');
       this.audio.playKillSound();
-    }, 7550);
+    }
 
-    // 4. User is dead
-    setTimeout(() => {
+    // 5. User is dead (8.7s)
+    if (!ca.deadShown && ca.timer >= 8.7) {
+      ca.deadShown = true;
       this.chasePhase = 'dead';
-      if (this.killSwishOverlay) {
-        this.killSwishOverlay.classList.add('hidden');
-      }
-      if (this.deathScreen) {
-        this.deathScreen.classList.remove('hidden');
-      }
-    }, 8850);
+      this.killSwishOverlay?.classList.add('hidden');
+      this.deathScreen?.classList.remove('hidden');
+    }
   }
 
   _restartFromManorEntrance() {
     this.audio.stopAllChaseAudio();
     this.audio.setInsideMansion(false);
     this.chasePhase = 'idle';
+    this.catchAnim = null;
     this.blockedRoomStayTimer = 0;
     this.chaseStandTimer = 0;
     this.chaseWalkPhase = 0;
@@ -1353,7 +1436,6 @@ class HorrorGame {
 
     this.deathScreen?.classList.add('hidden');
     this.killSwishOverlay?.classList.add('hidden');
-    this.catchCutsceneOverlay?.classList.add('hidden');
     this.blinkOverlay?.classList.remove('closing', 'closed');
 
     this._enterOnFootPhase();
@@ -1391,7 +1473,9 @@ class HorrorGame {
       if (this.state === STATE.DRIVING) {
         this._updateDriving(dt);
       } else if (this.state === STATE.ON_FOOT) {
-        if (this.chasePhase !== 'caught' && this.chasePhase !== 'dead') {
+        if (this.chasePhase === 'caught') {
+          this._updatePuppetCatch(dt);
+        } else if (this.chasePhase !== 'dead') {
           this._updateOnFoot(dt);
         }
       }
