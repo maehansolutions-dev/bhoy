@@ -406,7 +406,7 @@ class HorrorGame {
       this.manuscriptOverlay.addEventListener('click', () => this._closeManuscript());
     }
     if (this.retryBtn) {
-      this.retryBtn.addEventListener('click', () => window.location.reload());
+      this.retryBtn.addEventListener('click', () => this._restartFromManorEntrance());
     }
 
     this.controls.onToggleCupboard = () => {
@@ -1337,6 +1337,26 @@ class HorrorGame {
         this.deathScreen.classList.remove('hidden');
       }
     }, 8850);
+  }
+
+  _restartFromManorEntrance() {
+    this.audio.stopAllChaseAudio();
+    this.audio.setInsideMansion(false);
+    this.chasePhase = 'idle';
+    this.blockedRoomStayTimer = 0;
+    this.chaseStandTimer = 0;
+    this.chaseWalkPhase = 0;
+    this.playerBreadcrumbs = [];
+    this.hideState = null;
+    this.interiorFloorY = 0.92;
+    this.world.resetWeepingFigure();
+
+    this.deathScreen?.classList.add('hidden');
+    this.killSwishOverlay?.classList.add('hidden');
+    this.catchCutsceneOverlay?.classList.add('hidden');
+    this.blinkOverlay?.classList.remove('closing', 'closed');
+
+    this._enterOnFootPhase();
   }
 
   _triggerEyeBlinkPortraitSwap() {

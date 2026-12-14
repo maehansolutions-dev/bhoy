@@ -4747,8 +4747,59 @@ export class NightForestWorld {
     const hairMat = new THREE.MeshStandardMaterial({ color: 0x16110e, roughness: 0.92 });
     const altaMat = new THREE.MeshStandardMaterial({ color: 0x991212, roughness: 0.7 });
 
-    // Seated hips & pleated red-and-gold saree base resting on the floor
+    // Wrap the seated curled-up rig in seatedRigGroup so it cleanly hands off to the real 3D GLB puppet on stand-up
     const seatedGroup = new THREE.Group();
+    const seatedRigGroup = new THREE.Group();
+    seatedRigGroup.add(seatedGroup);
+
+    // Standing / Chasing Demon Puppet using the real 3D indian-doll.glb scaled to human height (1.58m)
+    const standingDemonGroup = new THREE.Group();
+    standingDemonGroup.visible = false;
+    this.loader
+      .loadAsync('/objects/indian-doll.glb')
+      .then((gltf) => {
+        const doll = gltf.scene;
+        const box = new THREE.Box3().setFromObject(doll);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const targetH = 1.58;
+        const scale = targetH / Math.max(0.01, size.y);
+        doll.scale.setScalar(scale);
+
+        const scaledBox = new THREE.Box3().setFromObject(doll);
+        const center = new THREE.Vector3();
+        scaledBox.getCenter(center);
+        doll.position.set(center.x, -scaledBox.min.y, center.z);
+        // indian-doll.glb faces +Z by default; rotate PI so its front faces -Z (toward targetYaw)
+        doll.rotation.y = Math.PI;
+        standingDemonGroup.add(doll);
+
+        // Glowing crimson eyes + eerie red face under-light
+        const redEyeMat = new THREE.MeshBasicMaterial({ color: 0xff1414 });
+        for (const ex of [-0.042, 0.042]) {
+          const eyeGlow = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), redEyeMat);
+          eyeGlow.position.set(ex, 1.33, -0.135);
+          standingDemonGroup.add(eyeGlow);
+        }
+        const demonFaceLight = new THREE.PointLight(0xcc1111, 0.65, 3.0, 1.6);
+        demonFaceLight.position.set(0, 1.25, -0.35);
+        standingDemonGroup.add(demonFaceLight);
+
+        // Long bloody crimson claws on both hands
+        for (const side of [-1, 1]) {
+          for (let c = -1; c <= 1; c++) {
+            const claw = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.075, 6), altaMat);
+            claw.rotation.x = Math.PI + 0.25;
+            claw.position.set(side * 0.34 + c * 0.016, 0.56, -0.05);
+            standingDemonGroup.add(claw);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load demon puppet GLB:', err);
+      });
+    group.add(standingDemonGroup);
+    // Seated hips & pleated red-and-gold saree base resting on the floor
     const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.24, 16), sareeMat);
     pelvis.position.set(0, 0.12, 0.04);
     seatedGroup.add(pelvis);
@@ -4792,52 +4843,13 @@ export class NightForestWorld {
 
       seatedGroup.add(legPivot);
     }
-    group.add(seatedGroup);
-
-    // Standing Saree Skirt & Articulated Walking Legs (visible once standing up)
-    const standingLowerGroup = new THREE.Group();
-    standingLowerGroup.visible = false;
-    const standingSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.38, 0.56, 18), sareeMat);
-    standingSkirt.position.set(0, 0.52, 0.02);
-    standingLowerGroup.add(standingSkirt);
-
-    const standingBelt = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.02, 8, 20), goldMat);
-    standingBelt.rotation.x = Math.PI / 2;
-    standingBelt.position.set(0, 0.78, 0.02);
-    standingLowerGroup.add(standingBelt);
-
-    const walkLegPivots = [];
-    for (const side of [-1, 1]) {
-      const wLeg = new THREE.Group();
-      wLeg.position.set(side * 0.12, 0.42, 0.02);
-
-      const wShin = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.048, 0.4, 10), woodSkinMat);
-      wShin.position.y = -0.2;
-      wLeg.add(wShin);
-
-      const wAnklet = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.01, 6, 14), goldMat);
-      wAnklet.rotation.x = Math.PI / 2;
-      wAnklet.position.y = -0.36;
-      wLeg.add(wAnklet);
-
-      const wFoot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.16), woodSkinMat);
-      wFoot.position.set(0, -0.4, -0.04);
-      wLeg.add(wFoot);
-
-      const wClaws = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.032, 0.05), altaMat);
-      wClaws.position.set(0, -0.405, -0.13);
-      wLeg.add(wClaws);
-
-      standingLowerGroup.add(wLeg);
-      walkLegPivots.push(wLeg);
-    }
-    group.add(standingLowerGroup);
+    group.add(seatedRigGroup);
 
     // Hunched upper torso leaning forward (-Z) with back (+Z) turned to player
     const torsoGroup = new THREE.Group();
     torsoGroup.position.set(0, 0.24, 0.03);
     torsoGroup.rotation.x = -0.46;
-    group.add(torsoGroup);
+    seatedRigGroup.add(torsoGroup);
 
     const torsoCore = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.48, 14), blouseMat);
     torsoCore.position.y = 0.24;
@@ -4968,9 +4980,8 @@ export class NightForestWorld {
 
     this.weepingRig = {
       group,
-      seatedGroup,
-      standingLowerGroup,
-      walkLegPivots,
+      seatedRigGroup,
+      standingDemonGroup,
       torsoGroup,
       armPivots,
       headPivot,
@@ -4985,31 +4996,46 @@ export class NightForestWorld {
     const p = Math.max(0, Math.min(1, standProgress));
     this.weepingIsStanding = p > 0.01;
 
-    // Swap seated base -> standing skirt & articulated legs smoothly
-    rig.seatedGroup.visible = p < 0.45;
-    rig.seatedGroup.scale.y = Math.max(0.1, 1 - p * 1.4);
-    rig.standingLowerGroup.visible = p >= 0.25;
+    if (p < 0.45) {
+      const subP = p / 0.45;
+      rig.seatedRigGroup.visible = true;
+      rig.standingDemonGroup.visible = false;
+      rig.torsoGroup.position.y = 0.24 + subP * 0.22;
+      rig.torsoGroup.rotation.x = -0.46 * (1 - subP);
+      rig.headPivot.rotation.x = -0.62 * (1 - subP);
+      for (const { pivot, side } of rig.armPivots) {
+        pivot.rotation.x = -0.95 * (1 - subP) + -0.35 * subP;
+        pivot.rotation.z = side * (-0.28 * (1 - subP) + 0.25 * subP);
+      }
+    } else {
+      const standP = Math.min(1, (p - 0.45) / 0.55);
+      rig.seatedRigGroup.visible = false;
+      rig.standingDemonGroup.visible = true;
+      rig.standingDemonGroup.scale.y = 0.72 + standP * 0.28;
 
-    // Rise torso & straighten spine
-    rig.torsoGroup.position.y = 0.24 + p * 0.54;
-    rig.torsoGroup.rotation.x = -0.46 * (1 - p);
-
-    // Lift bowed head
-    rig.headPivot.rotation.x = -0.62 * (1 - p);
-
-    // Unfold arms into menacing clawed stance + subtle alternating arm swing while walking
-    const swing = p >= 0.95 ? Math.sin(walkPhase) * 0.28 : 0;
-    for (const { pivot, side } of rig.armPivots) {
-      pivot.rotation.x = -0.95 * (1 - p) + -0.35 * p + swing * side;
-      pivot.rotation.z = side * (-0.28 * (1 - p) + 0.38 * p);
+      if (p >= 0.95) {
+        // Eerie one-foot-at-a-time lurching stride synced with doll_walk.mpeg
+        rig.standingDemonGroup.position.y = Math.abs(Math.sin(walkPhase)) * 0.048;
+        rig.standingDemonGroup.rotation.z = Math.sin(walkPhase) * 0.068;
+        rig.standingDemonGroup.rotation.x = -0.07 - Math.abs(Math.sin(walkPhase)) * 0.035;
+      } else {
+        rig.standingDemonGroup.position.y = 0;
+        rig.standingDemonGroup.rotation.z = 0;
+        rig.standingDemonGroup.rotation.x = 0;
+      }
     }
+  }
 
-    // One-foot-at-a-time alternating leg stride when chasing
-    if (rig.walkLegPivots.length === 2) {
-      const legSwing = p >= 0.95 ? Math.sin(walkPhase) * 0.48 : 0;
-      rig.walkLegPivots[0].rotation.x = legSwing;
-      rig.walkLegPivots[1].rotation.x = -legSwing;
+  resetWeepingFigure() {
+    if (!this.weepingFigureGroup) return;
+    const topY = 0.92 + 3.74;
+    this.weepingFigureGroup.position.set(-7.85, topY, 9.85);
+    this.weepingFigureGroup.rotation.set(0, -Math.PI * 0.75, 0);
+    if (this.weepingFigureLocalPos) {
+      this.weepingFigureLocalPos.set(-7.85, topY, 9.85);
     }
+    this.weepingIsStanding = false;
+    this.setWeepingFigurePose(0, 0);
   }
 
   isLookingAtStudyDollPortrait(camera, playerPos, floorY = 0.92) {
