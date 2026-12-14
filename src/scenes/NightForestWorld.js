@@ -59,6 +59,7 @@ export class NightForestWorld {
     this.studyDollPortraitPos = null;
     this.studyDollAnchor = null;
     this.studyDollState = 'cupboard';
+    this.smallDollCollected = false;
     this.studyFloorY = 0.92;
     this.weepingFigureGroup = null;
     this.weepingFigureLocalPos = null;
@@ -82,6 +83,7 @@ export class NightForestWorld {
     this.doorPivot = null;
     this.interactiveDoors = [];
     this.doorOpened = false;
+    this.frontDoorLocked = false;
     this.doorOpening = false;
     this.doorAnimElapsed = 0;
     this.doorAnimDuration = 2.0;
@@ -2106,6 +2108,7 @@ export class NightForestWorld {
     this.studyDollPortraitPos = null;
     this.studyDollAnchor = null;
     this.studyDollState = 'cupboard';
+    this.smallDollCollected = false;
     this.studyFloorY = 0.92;
     const hallAlmirah = this._createHideableAlmirah();
     hallAlmirah.group.position.set(2.85, floorY, -5.02);
@@ -4379,7 +4382,9 @@ export class NightForestWorld {
 
   setInteriorMode(isInside) {
     if (this.mansionExterior) this.mansionExterior.visible = !isInside;
-    if (this.interiorGroup) this.interiorGroup.visible = this.doorOpened || isInside;
+    if (this.interiorGroup) {
+      this.interiorGroup.visible = this.doorOpened || this.frontDoorLocked || isInside;
+    }
   }
 
   getInteriorFloorY(worldX, worldZ, currentFloorY = 0.92) {
@@ -4477,9 +4482,27 @@ export class NightForestWorld {
 
   collectArtifact(artifact) {
     if (!artifact || artifact.collected) return false;
+    if (artifact.isSmallDoll) {
+      this.smallDollCollected = true;
+      if (this.studyDollAnchor) this.studyDollAnchor.visible = false;
+      return true;
+    }
     artifact.collected = true;
     artifact.mesh.visible = false;
     return true;
+  }
+
+  getCollectibleSmallDoll(worldX, worldZ, floorY = 0.92) {
+    if (this.smallDollCollected || !this.studyDollAnchor || floorY >= 3.5) return null;
+    if (this.studyDollState === 'cupboard' && !this.studyCupboardOpen && this.studyCupboardProgress < 0.45) {
+      return null;
+    }
+    const dollPos = new THREE.Vector3();
+    this.studyDollAnchor.getWorldPosition(dollPos);
+    if (Math.hypot(worldX - dollPos.x, worldZ - dollPos.z) < 2.6) {
+      return { id: 'small_doll', name: 'Small Doll', isSmallDoll: true, collected: false };
+    }
+    return null;
   }
 
   getNearestOpenManuscript(worldX, worldZ, floorY = 0.92) {
@@ -5027,6 +5050,7 @@ export class NightForestWorld {
   }
 
   resetWeepingFigure() {
+    this.frontDoorLocked = false;
     if (!this.weepingFigureGroup) return;
     const topY = 0.92 + 3.74;
     this.weepingFigureGroup.position.set(-7.85, topY, 9.85);
@@ -5303,13 +5327,26 @@ export class NightForestWorld {
   }
 
   openFrontDoor() {
-    if (this.doorOpened || this.doorOpening) return false;
+    if (this.frontDoorLocked || this.doorOpened || this.doorOpening) return false;
     this.doorOpened = true;
     this.doorOpening = true;
     this.doorAnimElapsed = 0;
     this.doorAnimProgress = 0;
     if (this.interiorGroup) this.interiorGroup.visible = true;
     return true;
+  }
+
+  lockFrontDoor() {
+    this.frontDoorLocked = true;
+    this.doorOpened = false;
+    this.doorOpening = false;
+    this.doorAnimProgress = 0;
+    if (this.doorPivot) {
+      this.doorPivot.rotation.y = 0;
+    }
+    if (this.interiorGroup) {
+      this.interiorGroup.visible = true;
+    }
   }
 
   updateDoorAnimation(dt) {

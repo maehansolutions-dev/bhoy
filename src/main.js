@@ -366,17 +366,23 @@ class HorrorGame {
     this.controls.onCollectArtifact = () => {
       if (
         this.state !== STATE.ON_FOOT ||
-        !this.world.doorOpened ||
+        !this.world.doorOpened && !this.world.frontDoorLocked ||
         this.manuscriptOpen ||
         !this.hasDiscoveredManuscript3
       ) {
         return;
       }
-      const art = this.world.getCollectibleArtifactInOpenDrawer(
-        this.playerPos.x,
-        this.playerPos.z,
-        this.interiorFloorY
-      );
+      const art =
+        this.world.getCollectibleArtifactInOpenDrawer(
+          this.playerPos.x,
+          this.playerPos.z,
+          this.interiorFloorY
+        ) ||
+        this.world.getCollectibleSmallDoll(
+          this.playerPos.x,
+          this.playerPos.z,
+          this.interiorFloorY
+        );
       if (art && this.world.collectArtifact(art)) {
         this.collectedArtifacts.add(art.id);
         this._refreshChecklistUI();
@@ -780,9 +786,10 @@ class HorrorGame {
 
     const onStairsCorridor = Math.abs(this.playerPos.z - MANSION_Z) < 3.2;
     const insideManor =
-      this.world.doorOpened &&
-      this.world.doorAnimProgress >= 0.25 &&
-      this.playerPos.x < mansionBaseX + 7.0;
+      this.world.frontDoorLocked ||
+      (this.world.doorOpened &&
+        this.world.doorAnimProgress >= 0.25 &&
+        this.playerPos.x < mansionBaseX + 7.0);
 
     this.world.setInteriorMode(insideManor);
     this.audio.setInsideMansion(insideManor);
@@ -833,6 +840,9 @@ class HorrorGame {
         minX = mansionBaseX - 22.8;
       } else {
         minX = mansionBaseX - 18.2;
+        if (this.world.frontDoorLocked) {
+          maxX = mansionBaseX + 4.35;
+        }
       }
     } else if (onStairsCorridor) {
       minX =
@@ -971,6 +981,10 @@ class HorrorGame {
 
         if (p >= 1) {
           this.chasePhase = 'chasing';
+          if (!this.world.frontDoorLocked) {
+            this.world.lockFrontDoor();
+            this.audio.playCupboardThud();
+          }
         }
       } else if (this.chasePhase === 'chasing' && this.world.weepingFigureGroup) {
         this._updatePuppetChase(dt, mansionBaseX, blx, blz, isMoving, wantsRun);
@@ -1059,11 +1073,17 @@ class HorrorGame {
         this.playerPos.z,
         this.interiorFloorY
       );
-      const openArtNow = this.world.getCollectibleArtifactInOpenDrawer(
-        this.playerPos.x,
-        this.playerPos.z,
-        this.interiorFloorY
-      );
+      const openArtNow =
+        this.world.getCollectibleArtifactInOpenDrawer(
+          this.playerPos.x,
+          this.playerPos.z,
+          this.interiorFloorY
+        ) ||
+        this.world.getCollectibleSmallDoll(
+          this.playerPos.x,
+          this.playerPos.z,
+          this.interiorFloorY
+        );
       if (this.drawerBtns) {
         if (!nearestRoomDoor && nearbyShelf) {
           this.drawerBtns.classList.remove('hidden');
@@ -1107,11 +1127,17 @@ class HorrorGame {
             ? 'Press O to close the cupboard'
             : 'Press O to open the cupboard';
         } else {
-          const openArt = this.world.getCollectibleArtifactInOpenDrawer(
-            this.playerPos.x,
-            this.playerPos.z,
-            this.interiorFloorY
-          );
+          const openArt =
+            this.world.getCollectibleArtifactInOpenDrawer(
+              this.playerPos.x,
+              this.playerPos.z,
+              this.interiorFloorY
+            ) ||
+            this.world.getCollectibleSmallDoll(
+              this.playerPos.x,
+              this.playerPos.z,
+              this.interiorFloorY
+            );
           const openMs = this.world.getNearestOpenManuscript(
             this.playerPos.x,
             this.playerPos.z,
@@ -1140,6 +1166,13 @@ class HorrorGame {
             this.hudObjective.textContent = 'Press Ctrl+2 to ring the bronze temple bell';
           } else if (distToClock !== null && distToClock < 3.2 && this.interiorFloorY < 3.5) {
             this.hudObjective.textContent = 'Press E to move the Grandfather Clock pendulum';
+          } else if (
+            this.world.frontDoorLocked &&
+            this.interiorFloorY < 3.5 &&
+            this.playerPos.x - mansionBaseX > 3.0 &&
+            Math.abs(this.playerPos.z - MANSION_Z) < 2.4
+          ) {
+            this.hudObjective.textContent = 'The front door is locked! You cannot escape!';
           } else {
             this.hudObjective.textContent = 'Explore the ground floor, kitchen, rooms, and 1st-floor gallery';
           }
@@ -1251,9 +1284,15 @@ class HorrorGame {
       }
     }
 
+    const artRatio = Math.min(5, this.collectedArtifacts.size) / 5;
+    const baseSpeed = 1.55 + artRatio * (2.35 - 1.55);
+    const slowSpeed = 2.15 + artRatio * (3.05 - 2.15);
+    const baseCadence = 4.8 + artRatio * (6.4 - 4.8);
+    const slowCadence = 7.2 + artRatio * (9.5 - 7.2);
+
     const playerSlowed = !this.hideState && (!playerIsMoving || !playerWantsRun);
-    const chaseSpeed = playerSlowed ? 3.05 : 2.35;
-    this.chaseWalkPhase += dt * (playerSlowed ? 9.5 : 6.4);
+    const chaseSpeed = playerSlowed ? slowSpeed : baseSpeed;
+    this.chaseWalkPhase += dt * (playerSlowed ? slowCadence : baseCadence);
 
     let target = { x: playerLx, y: this.interiorFloorY, z: playerLz };
     if (this.playerBreadcrumbs.length > 1) {
