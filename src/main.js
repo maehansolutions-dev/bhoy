@@ -43,6 +43,10 @@ class HorrorGame {
     this.manuscriptOverlay = document.getElementById('manuscript-overlay');
     this.manuscriptImg = document.getElementById('manuscript-img');
     this.blinkOverlay = document.getElementById('blink-overlay');
+    this.catchCutsceneOverlay = document.getElementById('catch-cutscene-overlay');
+    this.killSwishOverlay = document.getElementById('kill-swish-overlay');
+    this.deathScreen = document.getElementById('death-screen');
+    this.retryBtn = document.getElementById('retry-btn');
     this.hasReadManuscript = false;
     this.hasDiscoveredManuscript3 = false;
     this.manuscriptOpen = false;
@@ -50,6 +54,11 @@ class HorrorGame {
     this.studyPortraitWatchTimer = 0;
     this.dollHauntStage = 0;
     this.hallExitX = null;
+    this.blockedRoomStayTimer = 0;
+    this.chasePhase = 'idle';
+    this.chaseStandTimer = 0;
+    this.chaseWalkPhase = 0;
+    this.playerBreadcrumbs = [];
     this.collectedArtifacts = new Set();
     this.raycaster = new THREE.Raycaster();
     this.hideState = null;
@@ -395,6 +404,9 @@ class HorrorGame {
 
     if (this.manuscriptOverlay) {
       this.manuscriptOverlay.addEventListener('click', () => this._closeManuscript());
+    }
+    if (this.retryBtn) {
+      this.retryBtn.addEventListener('click', () => window.location.reload());
     }
 
     this.controls.onToggleCupboard = () => {
@@ -769,7 +781,7 @@ class HorrorGame {
     const onStairsCorridor = Math.abs(this.playerPos.z - MANSION_Z) < 3.2;
     const insideManor =
       this.world.doorOpened &&
-      this.world.doorAnimProgress >= 0.45 &&
+      this.world.doorAnimProgress >= 0.25 &&
       this.playerPos.x < mansionBaseX + 7.0;
 
     this.world.setInteriorMode(insideManor);
@@ -794,9 +806,10 @@ class HorrorGame {
           maxX = inWing ? mansionBaseX + 1.6 : onSplitLanding ? mansionBaseX - 14.35 : mansionBaseX - 16.25;
         }
       } else if (this.interiorFloorY >= 3.5) {
-        // On central split staircase — allow moving freely up or back down
-        minX = mansionBaseX - 16.2;
-        maxX = mansionBaseX - 9.8;
+        // On central split staircase — prevent stepping off split arms (|lz|>1.35) into mid-air
+        const onSplitArms = Math.abs(lz) > 1.38;
+        minX = mansionBaseX - 16.05;
+        maxX = onSplitArms ? mansionBaseX - 14.55 : mansionBaseX - 9.8;
       } else if (lz > 5.2 && lx > 0) {
         // Inside Colonial Kitchen
         minX = mansionBaseX + 0.6;
@@ -823,7 +836,7 @@ class HorrorGame {
       }
     } else if (onStairsCorridor) {
       minX =
-        this.world.doorOpened && this.world.doorAnimProgress >= 0.45
+        this.world.doorOpened && this.world.doorAnimProgress >= 0.25
           ? mansionBaseX - 18.2
           : mansionBaseX + 7.4;
     }
@@ -852,7 +865,7 @@ class HorrorGame {
         }
         this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
       } else if (this.interiorFloorY >= 3.5) {
-        const spanZ = lx <= -14.35 ? 3.65 : 1.35;
+        const spanZ = lx <= -14.55 ? 3.55 : 1.32;
         this.playerPos.z = Math.max(MANSION_Z - spanZ, Math.min(MANSION_Z + spanZ, this.playerPos.z));
       } else {
         const nearKitchenArch = lx > 0.5 && lx < 6.9;
@@ -917,12 +930,51 @@ class HorrorGame {
 
       const blx = this.playerPos.x - mansionBaseX;
       const blz = this.playerPos.z - MANSION_Z;
-      const inBlockedRoom = this.interiorFloorY >= 3.5 && blx < -7.2 && blz >= 5.5 && blz <= 10.5;
+      const inBlockedRoom =
+        this.interiorFloorY >= 3.5 &&
+        this.world.isRoomOpen('upper_inner_right') &&
+        blx < -6.4 &&
+        blz >= 5.2 &&
+        blz <= 10.8;
       const weepPos = this.world.getWeepingFigureWorldPosition();
       const distToWeep = weepPos
         ? Math.hypot(this.playerPos.x - weepPos.x, this.playerPos.z - weepPos.z)
         : null;
-      this.audio.updateBlockedRoomWeeping(inBlockedRoom, distToWeep);
+      this.audio.updateBlockedRoomWeeping(
+        this.chasePhase === 'idle' && inBlockedRoom,
+        distToWeep
+      );
+
+      if (this.chasePhase === 'idle') {
+        if (inBlockedRoom) {
+          this.blockedRoomStayTimer += dt;
+          if (this.blockedRoomStayTimer >= 10.0) {
+            this.chasePhase = 'standing';
+            this.chaseStandTimer = 0;
+            this.audio.updateBlockedRoomWeeping(false);
+            this.playerBreadcrumbs = [{ x: blx, y: this.interiorFloorY, z: blz }];
+          }
+        } else {
+          this.blockedRoomStayTimer = Math.max(0, this.blockedRoomStayTimer - dt * 0.5);
+        }
+      } else if (this.chasePhase === 'standing' && this.world.weepingFigureGroup) {
+        this.chaseStandTimer += dt;
+        const p = Math.min(1, this.chaseStandTimer / 2.2);
+        const smoothP = p * p * (3 - 2 * p);
+        this.world.setWeepingFigurePose(smoothP, 0);
+
+        const fg = this.world.weepingFigureGroup;
+        const targetYaw = Math.atan2(-(blx - fg.position.x), -(blz - fg.position.z));
+        let diff = ((targetYaw - fg.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        fg.rotation.y += diff * Math.min(1, dt * 3.2);
+
+        if (p >= 1) {
+          this.chasePhase = 'chasing';
+        }
+      } else if (this.chasePhase === 'chasing' && this.world.weepingFigureGroup) {
+        this._updatePuppetChase(dt, mansionBaseX, blx, blz, isMoving, wantsRun);
+      }
 
       if (this.clockChimeNoticeTimer > 0) {
         this.clockChimeNoticeTimer = Math.max(0, this.clockChimeNoticeTimer - dt);
@@ -1182,6 +1234,111 @@ class HorrorGame {
     });
   }
 
+  _updatePuppetChase(dt, mansionBaseX, playerLx, playerLz, playerIsMoving, playerWantsRun) {
+    const fg = this.world.weepingFigureGroup;
+    if (!fg) return;
+
+    // Record breadcrumb path so the puppet follows Sneha cleanly through doorways & stairs
+    const lastCrumb = this.playerBreadcrumbs[this.playerBreadcrumbs.length - 1];
+    if (
+      !lastCrumb ||
+      Math.hypot(playerLx - lastCrumb.x, playerLz - lastCrumb.z) >= 0.55 ||
+      Math.abs(this.interiorFloorY - lastCrumb.y) >= 0.3
+    ) {
+      this.playerBreadcrumbs.push({ x: playerLx, y: this.interiorFloorY, z: playerLz });
+      if (this.playerBreadcrumbs.length > 160) {
+        this.playerBreadcrumbs.shift();
+      }
+    }
+
+    const playerSlowed = !this.hideState && (!playerIsMoving || !playerWantsRun);
+    const chaseSpeed = playerSlowed ? 3.05 : 2.35;
+    this.chaseWalkPhase += dt * (playerSlowed ? 9.5 : 6.4);
+
+    let target = { x: playerLx, y: this.interiorFloorY, z: playerLz };
+    if (this.playerBreadcrumbs.length > 1) {
+      const nextCrumb = this.playerBreadcrumbs[0];
+      if (Math.hypot(nextCrumb.x - fg.position.x, nextCrumb.z - fg.position.z) < 0.45) {
+        this.playerBreadcrumbs.shift();
+      }
+      if (this.playerBreadcrumbs.length > 0) {
+        target = this.playerBreadcrumbs[0];
+      }
+    }
+
+    const dx = target.x - fg.position.x;
+    const dz = target.z - fg.position.z;
+    const stepDist = Math.hypot(dx, dz);
+    if (stepDist > 0.05) {
+      const move = Math.min(stepDist, chaseSpeed * dt);
+      fg.position.x += (dx / stepDist) * move;
+      fg.position.z += (dz / stepDist) * move;
+      const desiredYaw = Math.atan2(-dx, -dz);
+      let yawDiff = ((desiredYaw - fg.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      fg.rotation.y += yawDiff * Math.min(1, dt * 7);
+    }
+    fg.position.y += (target.y - fg.position.y) * Math.min(1, dt * 8);
+
+    this.world.setWeepingFigurePose(1, this.chaseWalkPhase);
+    if (this.world.weepingFigureLocalPos) {
+      this.world.weepingFigureLocalPos.copy(fg.position);
+    }
+
+    const distToPlayer = Math.hypot(playerLx - fg.position.x, playerLz - fg.position.z);
+    this.audio.updateDollWalk(true, distToPlayer, playerSlowed);
+
+    if (!this.hideState && distToPlayer < 1.25 && Math.abs(this.interiorFloorY - fg.position.y) < 1.2) {
+      this._triggerPuppetCatchSequence();
+    }
+  }
+
+  _triggerPuppetCatchSequence() {
+    if (this.chasePhase === 'caught' || this.chasePhase === 'dead') return;
+    this.chasePhase = 'caught';
+    this.audio.stopAllChaseAudio();
+    if (document.pointerLockElement) {
+      document.exitPointerLock?.();
+    }
+
+    // 1. Cutscene: demon puppet grows bigger & stoops down on user
+    if (this.catchCutsceneOverlay) {
+      this.catchCutsceneOverlay.classList.remove('hidden');
+    }
+
+    // 2. Back in game: 5-second eye-blink shutter effect
+    setTimeout(() => {
+      if (this.catchCutsceneOverlay) {
+        this.catchCutsceneOverlay.classList.add('hidden');
+      }
+      if (this.blinkOverlay) {
+        this.blinkOverlay.classList.add('closing', 'closed');
+        setTimeout(() => {
+          this.blinkOverlay.classList.remove('closing', 'closed');
+        }, 3100);
+      }
+    }, 2650);
+
+    // 3. Dark screen + white swish + sounds/kill.mpeg
+    setTimeout(() => {
+      if (this.killSwishOverlay) {
+        this.killSwishOverlay.classList.remove('hidden');
+      }
+      this.audio.playKillSound();
+    }, 7550);
+
+    // 4. User is dead
+    setTimeout(() => {
+      this.chasePhase = 'dead';
+      if (this.killSwishOverlay) {
+        this.killSwishOverlay.classList.add('hidden');
+      }
+      if (this.deathScreen) {
+        this.deathScreen.classList.remove('hidden');
+      }
+    }, 8850);
+  }
+
   _triggerEyeBlinkPortraitSwap() {
     if (this.studyPortraitBlinkState !== 'idle') return;
     this.studyPortraitBlinkState = 'blinking';
@@ -1201,22 +1358,31 @@ class HorrorGame {
   }
 
   _loop(now) {
+    requestAnimationFrame((t) => this._loop(t));
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
-    this.world.updateDoorAnimation(dt);
-    this.world.updateInteriorLights(now * 0.001, dt, () => {
-      this.audio.playChandelierCrash();
-    });
+    try {
+      this.world.updateDoorAnimation(dt);
+      this.world.updateInteriorLights(now * 0.001, dt, () => {
+        this.audio.playChandelierCrash();
+      });
 
-    if (this.state === STATE.DRIVING) {
-      this._updateDriving(dt);
-    } else if (this.state === STATE.ON_FOOT) {
-      this._updateOnFoot(dt);
+      if (this.state === STATE.DRIVING) {
+        this._updateDriving(dt);
+      } else if (this.state === STATE.ON_FOOT) {
+        if (this.chasePhase !== 'caught' && this.chasePhase !== 'dead') {
+          this._updateOnFoot(dt);
+        }
+      }
+
+      this.renderer.render(this.scene, this.camera);
+    } catch (err) {
+      console.error('Loop error:', err);
+      if (this.hudObjective) {
+        this.hudObjective.textContent = `Error: ${err?.message || err}`;
+      }
     }
-
-    this.renderer.render(this.scene, this.camera);
-    requestAnimationFrame((t) => this._loop(t));
   }
 }
 

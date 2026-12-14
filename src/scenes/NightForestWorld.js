@@ -62,6 +62,8 @@ export class NightForestWorld {
     this.studyFloorY = 0.92;
     this.weepingFigureGroup = null;
     this.weepingFigureLocalPos = null;
+    this.weepingRig = null;
+    this.weepingIsStanding = false;
     this.studyCupboardOpen = false;
     this.studyCupboardProgress = 0;
     this.studyLeftDoorPivot = null;
@@ -69,7 +71,7 @@ export class NightForestWorld {
     this.studyCupboardLight = null;
     this.upperInnerLight = null;
     this.upperInnerBulbMat = null;
-    this.upperInnerLightOn = false;
+    this.upperInnerLightOn = true;
     this.upperInnerLightTimer = 0;
     this.upperSwitchLever = null;
     this.clockObject = null;
@@ -82,7 +84,7 @@ export class NightForestWorld {
     this.doorOpened = false;
     this.doorOpening = false;
     this.doorAnimElapsed = 0;
-    this.doorAnimDuration = 6.0;
+    this.doorAnimDuration = 2.0;
     this.doorAnimProgress = 0;
     this.headlight = null;
     this.headlightTarget = new THREE.Object3D();
@@ -1472,13 +1474,29 @@ export class NightForestWorld {
       stairGroup.add(postG);
     }
 
-    // 2. Center Split Landing (x: -16.1 to -14.5, z: -1.4 to +1.4, y = midY)
+    // 2. Center Split Landing (x: -16.1 to -14.5, z: -1.4 to +1.4, y = midY) + Solid Under-Landing Support
     const midLanding = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 2.85), treadMat);
     midLanding.position.set(-15.32, midY - 0.12, 0);
     stairGroup.add(midLanding);
     const midCarpet = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.02, 2.75), stairCarpetMat);
     midCarpet.position.set(-15.32, midY + 0.01, 0);
     stairGroup.add(midCarpet);
+
+    // Solid mahogany paneled base & corner pillars supporting the central landing down to floorY
+    const landingH = midY - floorY - 0.18;
+    const landingBase = new THREE.Mesh(new THREE.BoxGeometry(1.48, landingH, 2.55), balWoodMat);
+    landingBase.position.set(-15.32, floorY + landingH * 0.5, 0);
+    stairGroup.add(landingBase);
+    for (const [px, pz] of [
+      [-16.02, -1.3],
+      [-16.02, 1.3],
+      [-14.62, -1.3],
+      [-14.62, 1.3],
+    ]) {
+      const lPillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, landingH + 0.08, 0.18), treadMat);
+      lPillar.position.set(px, floorY + (landingH + 0.08) * 0.5, pz);
+      stairGroup.add(lPillar);
+    }
 
     // 3. Symmetrical Left & Right Curved Split Flights (5 steps each curving out to z = ±3.35 at topY)
     const numSplit = 5;
@@ -1490,6 +1508,12 @@ export class NightForestWorld {
         const sz = side * (1.52 + sFrac * 1.75);
         const sy = midY + (j / numSplit) * (topY - midY);
         addCarpetedStep(sx, sy, sz, 0.42, 1.65, side * Math.PI * 0.5);
+
+        // Solid dark-wood under-step soffit & support column so split steps never float in mid-air
+        const underH = sy - floorY + 0.04;
+        const underBlock = new THREE.Mesh(new THREE.BoxGeometry(1.62, underH, 0.44), balWoodMat);
+        underBlock.position.set(sx, floorY + underH * 0.5, sz);
+        stairGroup.add(underBlock);
 
         const railX = sx + 0.76;
         const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.038, 0.92, 8), balWoodMat);
@@ -1928,7 +1952,7 @@ export class NightForestWorld {
     switchGroup.add(swPlate);
     const swLever = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.03), galTrimMat);
     swLever.position.set(0.025, 0, 0);
-    swLever.rotation.z = -0.38;
+    swLever.rotation.z = 0.38;
     this.upperSwitchLever = swLever;
     switchGroup.add(swLever);
     hall.add(switchGroup);
@@ -2083,8 +2107,6 @@ export class NightForestWorld {
     this.studyDollAnchor = null;
     this.studyDollState = 'cupboard';
     this.studyFloorY = 0.92;
-    this.weepingFigureGroup = null;
-    this.weepingFigureLocalPos = null;
     const hallAlmirah = this._createHideableAlmirah();
     hallAlmirah.group.position.set(2.85, floorY, -5.02);
     hallAlmirah.group.rotation.y = 0;
@@ -4558,10 +4580,6 @@ export class NightForestWorld {
     const lz = worldZ - this.buildingGroup.position.z;
     let best = null;
     let bestDist = 2.6;
-    if (this.weepingFigureGroup) {
-      this.weepingFigureGroup.scale.y = 1 + Math.sin(time * 4.4) * 0.018;
-      this.weepingFigureGroup.rotation.z = Math.sin(time * 3.1) * 0.014;
-    }
 
     for (const h of this.hideSpots) {
       if (Math.abs(h.localY - floorY) > 1.5) continue;
@@ -4730,14 +4748,15 @@ export class NightForestWorld {
     const altaMat = new THREE.MeshStandardMaterial({ color: 0x991212, roughness: 0.7 });
 
     // Seated hips & pleated red-and-gold saree base resting on the floor
+    const seatedGroup = new THREE.Group();
     const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.24, 16), sareeMat);
     pelvis.position.set(0, 0.12, 0.04);
-    group.add(pelvis);
+    seatedGroup.add(pelvis);
 
     const waistBelt = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.018, 8, 20), goldMat);
     waistBelt.rotation.x = Math.PI / 2;
     waistBelt.position.set(0, 0.24, 0.03);
-    group.add(waistBelt);
+    seatedGroup.add(waistBelt);
 
     // Bent knees pulled up toward the wall (-Z) & tucked shins/feet
     for (const side of [-1, 1]) {
@@ -4771,8 +4790,48 @@ export class NightForestWorld {
       toeTip.position.set(0, 0.02, -0.45);
       legPivot.add(toeTip);
 
-      group.add(legPivot);
+      seatedGroup.add(legPivot);
     }
+    group.add(seatedGroup);
+
+    // Standing Saree Skirt & Articulated Walking Legs (visible once standing up)
+    const standingLowerGroup = new THREE.Group();
+    standingLowerGroup.visible = false;
+    const standingSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.38, 0.56, 18), sareeMat);
+    standingSkirt.position.set(0, 0.52, 0.02);
+    standingLowerGroup.add(standingSkirt);
+
+    const standingBelt = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.02, 8, 20), goldMat);
+    standingBelt.rotation.x = Math.PI / 2;
+    standingBelt.position.set(0, 0.78, 0.02);
+    standingLowerGroup.add(standingBelt);
+
+    const walkLegPivots = [];
+    for (const side of [-1, 1]) {
+      const wLeg = new THREE.Group();
+      wLeg.position.set(side * 0.12, 0.42, 0.02);
+
+      const wShin = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.048, 0.4, 10), woodSkinMat);
+      wShin.position.y = -0.2;
+      wLeg.add(wShin);
+
+      const wAnklet = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.01, 6, 14), goldMat);
+      wAnklet.rotation.x = Math.PI / 2;
+      wAnklet.position.y = -0.36;
+      wLeg.add(wAnklet);
+
+      const wFoot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.16), woodSkinMat);
+      wFoot.position.set(0, -0.4, -0.04);
+      wLeg.add(wFoot);
+
+      const wClaws = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.032, 0.05), altaMat);
+      wClaws.position.set(0, -0.405, -0.13);
+      wLeg.add(wClaws);
+
+      standingLowerGroup.add(wLeg);
+      walkLegPivots.push(wLeg);
+    }
+    group.add(standingLowerGroup);
 
     // Hunched upper torso leaning forward (-Z) with back (+Z) turned to player
     const torsoGroup = new THREE.Group();
@@ -4804,32 +4863,45 @@ export class NightForestWorld {
     palluTrim.rotation.z = -0.42;
     torsoGroup.add(palluTrim);
 
-    // Jointed wooden arms reaching forward and wrapping around her pulled-up knees
+    // Jointed wooden arms (folded around knees when seated, extended with crimson claws when standing)
+    const armPivots = [];
     for (const side of [-1, 1]) {
+      const armPivot = new THREE.Group();
+      armPivot.position.set(side * 0.21, 0.43, 0);
+
       const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), blouseMat);
-      shoulder.position.set(side * 0.21, 0.43, 0);
-      torsoGroup.add(shoulder);
+      armPivot.add(shoulder);
 
       const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.046, 0.28, 10), woodSkinMat);
-      upperArm.rotation.x = -1.05;
-      upperArm.rotation.z = side * -0.18;
-      upperArm.position.set(side * 0.22, 0.34, -0.12);
-      torsoGroup.add(upperArm);
+      upperArm.position.set(side * 0.02, -0.14, 0);
+      armPivot.add(upperArm);
 
       const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), woodSkinMat);
-      elbow.position.set(side * 0.2, 0.23, -0.24);
-      torsoGroup.add(elbow);
+      elbow.position.set(side * 0.03, -0.28, 0);
+      armPivot.add(elbow);
 
-      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.26, 10), woodSkinMat);
-      forearm.rotation.z = side * 1.15;
-      forearm.rotation.y = side * -0.35;
-      forearm.position.set(side * 0.11, 0.2, -0.31);
-      torsoGroup.add(forearm);
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.036, 0.26, 10), woodSkinMat);
+      forearm.position.set(side * 0.04, -0.41, -0.04);
+      forearm.rotation.x = 0.25;
+      armPivot.add(forearm);
 
       const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 6, 12), goldMat);
-      bangle.rotation.y = Math.PI / 2;
-      bangle.position.set(side * 0.05, 0.18, -0.33);
-      torsoGroup.add(bangle);
+      bangle.rotation.x = Math.PI / 2;
+      bangle.position.set(side * 0.04, -0.5, -0.07);
+      armPivot.add(bangle);
+
+      // Sharp crimson claws on each hand
+      for (let c = -1; c <= 1; c++) {
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.07, 6), altaMat);
+        claw.rotation.x = Math.PI + 0.35;
+        claw.position.set(side * 0.04 + c * 0.018, -0.57, -0.09);
+        armPivot.add(claw);
+      }
+
+      // Initial seated pose wrapping around knees
+      armPivot.rotation.set(-0.95, 0, side * -0.28);
+      torsoGroup.add(armPivot);
+      armPivots.push({ pivot: armPivot, side });
     }
 
     // Bowed head with dark hair, chignon bun, gold hairpiece & dangling jhumkas
@@ -4869,6 +4941,24 @@ export class NightForestWorld {
     crownTrim.position.set(0, 0.35, 0.04);
     headPivot.add(crownTrim);
 
+    // Nano Banana Horror Demon Face mapped onto front (-Z) of head + glowing red eyes
+    const faceTex = new THREE.TextureLoader().load('/assets/demon_face_tex.jpg');
+    faceTex.colorSpace = THREE.SRGBColorSpace;
+    const facePlane = new THREE.Mesh(
+      new THREE.CircleGeometry(0.145, 20),
+      new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.62 })
+    );
+    facePlane.rotation.y = Math.PI;
+    facePlane.position.set(0, 0.2, -0.158);
+    headPivot.add(facePlane);
+
+    const glowEyeMat = new THREE.MeshBasicMaterial({ color: 0xff1a1a });
+    for (const ex of [-0.045, 0.045]) {
+      const eyeDot = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), glowEyeMat);
+      eyeDot.position.set(ex, 0.225, -0.162);
+      headPivot.add(eyeDot);
+    }
+
     // Gold jhumka bell earrings on both sides
     for (const side of [-1, 1]) {
       const jhumka = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.055, 10), goldMat);
@@ -4876,7 +4966,50 @@ export class NightForestWorld {
       headPivot.add(jhumka);
     }
 
+    this.weepingRig = {
+      group,
+      seatedGroup,
+      standingLowerGroup,
+      walkLegPivots,
+      torsoGroup,
+      armPivots,
+      headPivot,
+    };
+
     return group;
+  }
+
+  setWeepingFigurePose(standProgress, walkPhase = 0) {
+    const rig = this.weepingRig;
+    if (!rig) return;
+    const p = Math.max(0, Math.min(1, standProgress));
+    this.weepingIsStanding = p > 0.01;
+
+    // Swap seated base -> standing skirt & articulated legs smoothly
+    rig.seatedGroup.visible = p < 0.45;
+    rig.seatedGroup.scale.y = Math.max(0.1, 1 - p * 1.4);
+    rig.standingLowerGroup.visible = p >= 0.25;
+
+    // Rise torso & straighten spine
+    rig.torsoGroup.position.y = 0.24 + p * 0.54;
+    rig.torsoGroup.rotation.x = -0.46 * (1 - p);
+
+    // Lift bowed head
+    rig.headPivot.rotation.x = -0.62 * (1 - p);
+
+    // Unfold arms into menacing clawed stance + subtle alternating arm swing while walking
+    const swing = p >= 0.95 ? Math.sin(walkPhase) * 0.28 : 0;
+    for (const { pivot, side } of rig.armPivots) {
+      pivot.rotation.x = -0.95 * (1 - p) + -0.35 * p + swing * side;
+      pivot.rotation.z = side * (-0.28 * (1 - p) + 0.38 * p);
+    }
+
+    // One-foot-at-a-time alternating leg stride when chasing
+    if (rig.walkLegPivots.length === 2) {
+      const legSwing = p >= 0.95 ? Math.sin(walkPhase) * 0.48 : 0;
+      rig.walkLegPivots[0].rotation.x = legSwing;
+      rig.walkLegPivots[1].rotation.x = -legSwing;
+    }
   }
 
   isLookingAtStudyDollPortrait(camera, playerPos, floorY = 0.92) {
@@ -5034,25 +5167,25 @@ export class NightForestWorld {
       this.kitchenBulbMat.emissiveIntensity = 0.35 * kFactor;
     }
 
-    // Inner upper room hanging bulb: steady faint glow for 5s, then slow eerie flicker
+    // Inner upper room (Blocked Room) hanging bulb: dim eerie glow with slow flicker after 5s
     if (this.upperInnerLight && this.upperInnerBulbMat) {
       if (!this.upperInnerLightOn) {
         this.upperInnerLight.intensity = 0;
         this.upperInnerBulbMat.emissiveIntensity = 0;
-      } else if (!skipDefaultProps) {
+      } else {
         this.upperInnerLightTimer += dt;
         if (this.upperInnerLightTimer < 5.0) {
-          this.upperInnerLight.intensity = 0.36;
-          this.upperInnerBulbMat.emissiveIntensity = 0.28;
-        } else if (!skipDefaultProps) {
+          this.upperInnerLight.intensity = 0.55;
+          this.upperInnerBulbMat.emissiveIntensity = 0.45;
+        } else {
           const sWave =
             Math.sin(elapsedSec * 6.2 + 0.5) * 0.28 +
             Math.sin(elapsedSec * 15.8 + 1.7) * 0.18;
           const sDipTrigger = Math.sin(elapsedSec * 2.1 + 1.3) * Math.sin(elapsedSec * 4.7);
           const sDip = sDipTrigger > 0.62 ? 0.08 : sDipTrigger > 0.35 ? 0.36 : 1.0;
-          const sFactor = Math.max(0.05, (0.85 + sWave) * sDip);
-          this.upperInnerLight.intensity = 0.36 * sFactor;
-          this.upperInnerBulbMat.emissiveIntensity = 0.28 * sFactor;
+          const sFactor = Math.max(0.08, (0.85 + sWave) * sDip);
+          this.upperInnerLight.intensity = 0.55 * sFactor;
+          this.upperInnerBulbMat.emissiveIntensity = 0.45 * sFactor;
         }
       }
     }
@@ -5090,9 +5223,9 @@ export class NightForestWorld {
       }
     }
 
-    if (this.weepingFigureGroup) {
-      this.weepingFigureGroup.scale.y = 1 + Math.sin(time * 4.4) * 0.018;
-      this.weepingFigureGroup.rotation.z = Math.sin(time * 3.1) * 0.014;
+    if (this.weepingFigureGroup && !this.weepingIsStanding) {
+      this.weepingFigureGroup.scale.y = 1 + Math.sin(elapsedSec * 4.4) * 0.018;
+      this.weepingFigureGroup.rotation.z = Math.sin(elapsedSec * 3.1) * 0.014;
     }
 
     for (const h of this.hideSpots) {

@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>à¦­à§Ÿ â€” Detective Sneha</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <script type="module" crossorigin src="/assets/index-DctMyfew.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DRI2IG-L.css">
+    <script type="module" crossorigin src="/assets/index-D_sE_42T.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D2-VTODH.css">
   </head>
   <body>
     <div id="game-root">
@@ -80,10 +80,27 @@
         </div>
       </div>
 
-      <!-- Eye-Blink Shutter Overlay (Haunting Portrait Transition) -->
+      <!-- Eye-Blink Shutter Overlay (Haunting Portrait & Catch Transitions) -->
       <div id="blink-overlay" class="blink-overlay" aria-hidden="true">
         <div class="eyelid eyelid-top"></div>
         <div class="eyelid eyelid-bottom"></div>
+      </div>
+
+      <!-- Puppet Catch Cutscene Overlay -->
+      <div id="catch-cutscene-overlay" class="catch-cutscene-overlay hidden" aria-hidden="true">
+        <img id="catch-doll-img" src="/assets/demon_doll_front.jpg" alt="" class="catch-doll-img" />
+      </div>
+
+      <!-- Dark Screen + White Kill Swish Overlay -->
+      <div id="kill-swish-overlay" class="kill-swish-overlay hidden" aria-hidden="true">
+        <div class="kill-swish-line"></div>
+      </div>
+
+      <!-- Death / Game Over Screen -->
+      <div id="death-screen" class="death-screen hidden">
+        <h2 class="death-title">YOU DIED</h2>
+        <p class="death-sub">The puppet claimed you in Plot No 6.</p>
+        <button id="retry-btn" class="primary-btn">Try Again</button>
       </div>
 
       <!-- Readable Manuscript Overlay -->

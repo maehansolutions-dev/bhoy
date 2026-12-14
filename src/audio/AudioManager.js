@@ -9,6 +9,9 @@ export class AudioManager {
     this.envAudio.loop = true;
     this.envAudio.volume = 0.55;
     this.envAudio.preload = 'auto';
+    this.envBuffer = null;
+    this.envSource = null;
+    this.envGain = null;
 
     this.bikeAudio = new Audio('/sounds/bikesound.mpeg');
     this.bikeAudio.loop = true;
@@ -61,6 +64,19 @@ export class AudioManager {
     this.cryingSource = null;
     this.cryingGain = null;
 
+    this.dollWalkAudio = new Audio('/sounds/doll_walk.mpeg');
+    this.dollWalkAudio.loop = true;
+    this.dollWalkAudio.volume = 0;
+    this.dollWalkAudio.preload = 'auto';
+    this.dollWalkBuffer = null;
+    this.dollWalkSource = null;
+    this.dollWalkGain = null;
+
+    this.killAudio = new Audio('/sounds/kill.mpeg');
+    this.killAudio.volume = 1.0;
+    this.killAudio.preload = 'auto';
+    this.killBuffer = null;
+
     this.isInsideMansion = false;
 
     this.isStarted = false;
@@ -81,6 +97,34 @@ export class AudioManager {
     if (!this.isStarted) {
       this.isStarted = true;
       this.envAudio.play().catch(() => {});
+    }
+
+    if (this.ctx && !this.envBuffer) {
+      fetch('/sounds/environment.mpeg')
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
+        .then((decoded) => {
+          if (decoded) {
+            this.envBuffer = decoded;
+            if (!this.envSource) {
+              if (!this.envAudio.paused) {
+                this.envAudio.pause();
+              }
+              const src = this.ctx.createBufferSource();
+              src.buffer = decoded;
+              src.loop = true;
+              const gain = this.ctx.createGain();
+              const initialVol = this.isInsideMansion ? 0.08 : 0.55;
+              gain.gain.setValueAtTime(initialVol, this.ctx.currentTime);
+              src.connect(gain);
+              gain.connect(this.ctx.destination);
+              src.start(0);
+              this.envSource = src;
+              this.envGain = gain;
+            }
+          }
+        })
+        .catch(() => {});
     }
 
     if (this.ctx && !this.clockChimeBuffer) {
@@ -122,6 +166,26 @@ export class AudioManager {
         })
         .catch(() => {});
     }
+
+    if (this.ctx && !this.dollWalkBuffer) {
+      fetch('/sounds/doll_walk.mpeg')
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
+        .then((decoded) => {
+          if (decoded) this.dollWalkBuffer = decoded;
+        })
+        .catch(() => {});
+    }
+
+    if (this.ctx && !this.killBuffer) {
+      fetch('/sounds/kill.mpeg')
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
+        .then((decoded) => {
+          if (decoded) this.killBuffer = decoded;
+        })
+        .catch(() => {});
+    }
   }
 
   startScooterEngine() {
@@ -144,14 +208,18 @@ export class AudioManager {
   }
 
   setAmbienceVolume(vol) {
-    this.envAudio.volume = Math.max(0, Math.min(1, vol));
+    const v = Math.max(0, Math.min(1, vol));
+    this.envAudio.volume = v;
+    if (this.envGain && this.ctx) {
+      this.envGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08);
+    }
   }
 
   setInsideMansion(isInside) {
     if (this.isInsideMansion === isInside) return;
     this.isInsideMansion = isInside;
     if (isInside) {
-      this.envAudio.volume = 0.08;
+      this.setAmbienceVolume(0.08);
       this.mansionAudio.play().catch(() => {});
       this.clockTickAudio.play().catch(() => {});
     } else {
@@ -160,7 +228,7 @@ export class AudioManager {
       this.clockTickAudio.pause();
       this.cryingAudio.volume = 0;
       this.cryingAudio.pause();
-      this.envAudio.volume = 0.55;
+      this.setAmbienceVolume(0.55);
     }
   }
 
@@ -302,6 +370,86 @@ export class AudioManager {
     if (this.cryingAudio.paused) {
       this.cryingAudio.play().catch(() => {});
     }
+  }
+
+  updateDollWalk(isChasing, distance = null, playerSlowed = false) {
+    if (!isChasing) {
+      if (this.dollWalkSource) {
+        try {
+          this.dollWalkSource.stop();
+        } catch {}
+        this.dollWalkSource.disconnect();
+        this.dollWalkSource = null;
+        this.dollWalkGain = null;
+      }
+      if (!this.dollWalkAudio.paused) {
+        this.dollWalkAudio.volume = 0;
+        this.dollWalkAudio.pause();
+      }
+      return;
+    }
+
+    const baseDistVol =
+      distance !== null
+        ? Math.max(0.28, Math.min(0.95, 1.0 - Math.max(0, distance - 1.5) / 18))
+        : 0.72;
+    const targetVol = Math.min(1.0, baseDistVol + (playerSlowed ? 0.22 : 0));
+    const rate = playerSlowed ? 1.48 : 1.0;
+
+    if (this.ctx && this.dollWalkBuffer) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (!this.dollWalkSource) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.dollWalkBuffer;
+        src.loop = true;
+        src.playbackRate.setValueAtTime(rate, this.ctx.currentTime);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(targetVol, this.ctx.currentTime);
+        src.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(0);
+        this.dollWalkSource = src;
+        this.dollWalkGain = gain;
+      } else {
+        this.dollWalkSource.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.1);
+        if (this.dollWalkGain) {
+          this.dollWalkGain.gain.setTargetAtTime(targetVol, this.ctx.currentTime, 0.1);
+        }
+      }
+      return;
+    }
+
+    this.dollWalkAudio.volume = targetVol;
+    this.dollWalkAudio.playbackRate = rate;
+    if (this.dollWalkAudio.paused) {
+      this.dollWalkAudio.play().catch(() => {});
+    }
+  }
+
+  playKillSound() {
+    if (this.ctx && this.killBuffer) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.killBuffer;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(1.0, this.ctx.currentTime);
+      src.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(0);
+      return;
+    }
+    this.killAudio.currentTime = 0;
+    this.killAudio.play().catch(() => {});
+  }
+
+  stopAllChaseAudio() {
+    this.updateBlockedRoomWeeping(false);
+    this.updateDollWalk(false);
+    this.stopFootsteps();
   }
 
   playTempleBell() {
