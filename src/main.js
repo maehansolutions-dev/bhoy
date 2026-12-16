@@ -37,16 +37,20 @@ class HorrorGame {
     this.hudPhaseLabel = document.getElementById('hud-phase-label');
     this.hudObjective = document.getElementById('hud-objective');
     this.hudChecklist = document.getElementById('hud-checklist');
+    this.checklistTitle = document.getElementById('checklist-title');
     this.checklistCount = document.getElementById('checklist-count');
     this.checklistItems = document.getElementById('checklist-items');
+    this.dollChecklist = document.getElementById('doll-checklist');
     this.hudChecklistHint = document.getElementById('hud-checklist-hint');
     this.manuscriptOverlay = document.getElementById('manuscript-overlay');
     this.manuscriptImg = document.getElementById('manuscript-img');
     this.blinkOverlay = document.getElementById('blink-overlay');
     this.killSwishOverlay = document.getElementById('kill-swish-overlay');
     this.deathScreen = document.getElementById('death-screen');
-    this.retryBtn = document.getElementById('retry-btn');
+    this.respawnBtn = document.getElementById('respawn-btn');
+    this.startAgainBtn = document.getElementById('start-again-btn');
     this.catchAnim = null;
+    this.deathSpot = null;
     this.hasReadManuscript = false;
     this.hasDiscoveredManuscript3 = false;
     this.manuscriptOpen = false;
@@ -60,6 +64,11 @@ class HorrorGame {
     this.chaseWalkPhase = 0;
     this.playerBreadcrumbs = [];
     this.collectedArtifacts = new Set();
+    this.dollHiddenInManor = false;
+    this.dollDeliveryTimer = 0;
+    this.dollDeliveredToPuja = false;
+    this.dollNoticeTimer = 0;
+    this.dollNoticeMsg = '';
     this.raycaster = new THREE.Raycaster();
     this.hideState = null;
     this.arrivalAuto = false;
@@ -372,19 +381,34 @@ class HorrorGame {
       ) {
         return;
       }
+      const canCollectDoll = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
       const art =
         this.world.getCollectibleArtifactInOpenDrawer(
           this.playerPos.x,
           this.playerPos.z,
           this.interiorFloorY
         ) ||
-        this.world.getCollectibleSmallDoll(
-          this.playerPos.x,
-          this.playerPos.z,
-          this.interiorFloorY
-        );
+        (canCollectDoll
+          ? this.world.getCollectibleSmallDoll(
+              this.playerPos.x,
+              this.playerPos.z,
+              this.interiorFloorY
+            )
+          : null);
       if (art && this.world.collectArtifact(art)) {
         this.collectedArtifacts.add(art.id);
+        if (art.id === 'small_doll') {
+          this.dollDeliveryTimer = 40.0;
+          this.dollNoticeTimer = 3.5;
+          this.dollNoticeMsg = 'Take the doll to the Puja Room within 40s!';
+        } else if (this._hasAllFiveArtifacts()) {
+          if (!this.dollHiddenInManor) {
+            this.dollHiddenInManor = true;
+            this.world.hideSmallDollRandomly();
+          }
+          this.dollNoticeTimer = 4.5;
+          this.dollNoticeMsg = 'All 5 artifacts collected! Now find and collect the doll!';
+        }
         this._refreshChecklistUI();
       }
     };
@@ -411,8 +435,11 @@ class HorrorGame {
     if (this.manuscriptOverlay) {
       this.manuscriptOverlay.addEventListener('click', () => this._closeManuscript());
     }
-    if (this.retryBtn) {
-      this.retryBtn.addEventListener('click', () => this._restartFromManorEntrance());
+    if (this.respawnBtn) {
+      this.respawnBtn.addEventListener('click', () => this._respawnAtDeathSpot());
+    }
+    if (this.startAgainBtn) {
+      this.startAgainBtn.addEventListener('click', () => this._restartFromManorEntrance());
     }
 
     this.controls.onToggleCupboard = () => {
@@ -1030,6 +1057,39 @@ class HorrorGame {
             ? Math.hypot(this.playerPos.x - pianoPos.x, this.playerPos.z - pianoPos.z)
             : null;
           this.audio.playPianoStrum(pianoDist);
+        } else if (
+          this.dollHauntStage === 4 &&
+          !this.dollHiddenInManor &&
+          Math.hypot(hlx - -12.95, hlz - -5.32) > 4.2
+        ) {
+          // Doll does not stay at the doorpost — she hides randomly in the manor
+          this.dollHiddenInManor = true;
+          this.world.hideSmallDollRandomly();
+        }
+
+        // 40-second countdown to deliver the collected doll to the Puja Room
+        if (this.dollNoticeTimer > 0) {
+          this.dollNoticeTimer = Math.max(0, this.dollNoticeTimer - dt);
+        }
+        if (this.dollDeliveryTimer > 0 && !this.dollDeliveredToPuja) {
+          const inPuja =
+            this.interiorFloorY < 3.5 && hlx < -18.5 && hlz >= -5.2 && hlz <= 0.2;
+          if (inPuja) {
+            this.dollDeliveredToPuja = true;
+            this.dollDeliveryTimer = 0;
+            this.dollNoticeTimer = 5.0;
+            this.dollNoticeMsg = 'You brought the doll to the Puja Room!';
+          } else {
+            this.dollDeliveryTimer -= dt;
+            if (this.dollDeliveryTimer <= 0) {
+              this.dollDeliveryTimer = 0;
+              this.collectedArtifacts.delete('small_doll');
+              this.world.hideSmallDollRandomly();
+              this._refreshChecklistUI();
+              this.dollNoticeTimer = 4.5;
+              this.dollNoticeMsg = 'Time up! The doll vanished back into the manor!';
+            }
+          }
         }
       }
 
@@ -1073,17 +1133,20 @@ class HorrorGame {
         this.playerPos.z,
         this.interiorFloorY
       );
+      const canCollectDollNow = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
       const openArtNow =
         this.world.getCollectibleArtifactInOpenDrawer(
           this.playerPos.x,
           this.playerPos.z,
           this.interiorFloorY
         ) ||
-        this.world.getCollectibleSmallDoll(
-          this.playerPos.x,
-          this.playerPos.z,
-          this.interiorFloorY
-        );
+        (canCollectDollNow
+          ? this.world.getCollectibleSmallDoll(
+              this.playerPos.x,
+              this.playerPos.z,
+              this.interiorFloorY
+            )
+          : null);
       if (this.drawerBtns) {
         if (!nearestRoomDoor && nearbyShelf) {
           this.drawerBtns.classList.remove('hidden');
@@ -1127,17 +1190,20 @@ class HorrorGame {
             ? 'Press O to close the cupboard'
             : 'Press O to open the cupboard';
         } else {
+          const canCollectDollPrompt = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
           const openArt =
             this.world.getCollectibleArtifactInOpenDrawer(
               this.playerPos.x,
               this.playerPos.z,
               this.interiorFloorY
             ) ||
-            this.world.getCollectibleSmallDoll(
-              this.playerPos.x,
-              this.playerPos.z,
-              this.interiorFloorY
-            );
+            (canCollectDollPrompt
+              ? this.world.getCollectibleSmallDoll(
+                  this.playerPos.x,
+                  this.playerPos.z,
+                  this.interiorFloorY
+                )
+              : null);
           const openMs = this.world.getNearestOpenManuscript(
             this.playerPos.x,
             this.playerPos.z,
@@ -1182,7 +1248,13 @@ class HorrorGame {
       if (this.hasReadManuscript && this.hudChecklistHint) {
         const msg = this.hudObjective.textContent;
         const isIdle = msg === 'Explore the ground floor, kitchen, rooms, and 1st-floor gallery';
-        if (isIdle) {
+        if (this.dollDeliveryTimer > 0 && !this.dollDeliveredToPuja) {
+          this.hudChecklistHint.textContent = `Take the doll to the Puja Room: ${Math.ceil(this.dollDeliveryTimer)}s`;
+          this.hudChecklistHint.classList.remove('hidden');
+        } else if (this.dollNoticeTimer > 0 && this.dollNoticeMsg) {
+          this.hudChecklistHint.textContent = this.dollNoticeMsg;
+          this.hudChecklistHint.classList.remove('hidden');
+        } else if (isIdle) {
           this.hudChecklistHint.classList.add('hidden');
         } else {
           this.hudChecklistHint.textContent = msg;
@@ -1257,14 +1329,43 @@ class HorrorGame {
     }, 230);
   }
 
+  _hasAllFiveArtifacts() {
+    return ['amulet', 'ash_bowl', 'bronze_lighter', 'sindoor_box', 'puppet_cross'].every((id) =>
+      this.collectedArtifacts.has(id)
+    );
+  }
+
   _refreshChecklistUI() {
     if (!this.checklistItems || !this.checklistCount) return;
-    this.checklistCount.textContent = String(this.collectedArtifacts.size);
-    const items = this.checklistItems.querySelectorAll('li[data-artifact]');
-    items.forEach((li) => {
-      const id = li.getAttribute('data-artifact');
-      li.classList.toggle('collected', this.collectedArtifacts.has(id));
-    });
+    const allFive = this._hasAllFiveArtifacts();
+    if (allFive) {
+      const hasDoll = this.collectedArtifacts.has('small_doll');
+      if (this.checklistTitle) {
+        this.checklistTitle.innerHTML = `FINAL RITUAL (<span id="checklist-count">${hasDoll ? 1 : 0}</span>/1)`;
+        this.checklistCount = document.getElementById('checklist-count');
+      }
+      this.checklistItems.classList.add('hidden');
+      if (this.dollChecklist) {
+        this.dollChecklist.classList.remove('hidden');
+        const li = this.dollChecklist.querySelector('li[data-artifact="small_doll"]');
+        li?.classList.toggle('collected', hasDoll);
+      }
+    } else {
+      const countFive = ['amulet', 'ash_bowl', 'bronze_lighter', 'sindoor_box', 'puppet_cross'].filter((id) =>
+        this.collectedArtifacts.has(id)
+      ).length;
+      if (this.checklistTitle) {
+        this.checklistTitle.innerHTML = `RITUAL ARTIFACTS (<span id="checklist-count">${countFive}</span>/5)`;
+        this.checklistCount = document.getElementById('checklist-count');
+      }
+      this.checklistItems.classList.remove('hidden');
+      this.dollChecklist?.classList.add('hidden');
+      const items = this.checklistItems.querySelectorAll('li[data-artifact]');
+      items.forEach((li) => {
+        const id = li.getAttribute('data-artifact');
+        li.classList.toggle('collected', this.collectedArtifacts.has(id));
+      });
+    }
   }
 
   _updatePuppetChase(dt, mansionBaseX, playerLx, playerLz, playerIsMoving, playerWantsRun) {
@@ -1335,6 +1436,12 @@ class HorrorGame {
   _triggerPuppetCatchSequence() {
     if (this.chasePhase === 'caught' || this.chasePhase === 'dead') return;
     this.chasePhase = 'caught';
+    this.deathSpot = {
+      x: this.playerPos.x,
+      z: this.playerPos.z,
+      floorY: this.interiorFloorY,
+      yaw: this.playerYaw,
+    };
     this.audio.stopAllChaseAudio();
     if (document.pointerLockElement) {
       document.exitPointerLock?.();
@@ -1478,6 +1585,47 @@ class HorrorGame {
     this.blinkOverlay?.classList.remove('closing', 'closed');
 
     this._enterOnFootPhase();
+  }
+
+  _respawnAtDeathSpot() {
+    this.audio.stopAllChaseAudio();
+    this.catchAnim = null;
+    this.hideState = null;
+    this.chaseWalkPhase = 0;
+
+    if (this.deathSpot) {
+      this.playerPos.set(this.deathSpot.x, this.deathSpot.floorY + 1.68, this.deathSpot.z);
+      this.interiorFloorY = this.deathSpot.floorY;
+      this.playerYaw = this.deathSpot.yaw;
+      this.playerPitch = 0;
+    }
+    this.stamina = 100;
+    this.world.setFlashlightEnabled(this.flashlightOn);
+    this.world.respawnPuppetInBlockedRoom();
+
+    const bx = this.world.buildingGroup.position.x;
+    const bz = this.world.buildingGroup.position.z;
+    const plx = this.playerPos.x - bx;
+    const plz = this.playerPos.z - bz;
+    const topY = 0.92 + 3.74;
+    // Seed a clean path out of the Blocked Room toward Sneha's respawn spot
+    this.playerBreadcrumbs = [
+      { x: -7.1, y: topY, z: 8.0 },
+      { x: -4.2, y: topY, z: 5.5 },
+    ];
+    if (this.interiorFloorY < 3.5) {
+      this.playerBreadcrumbs.push(
+        { x: -15.3, y: topY, z: 4.2 },
+        { x: -15.3, y: 0.92 + 2.86, z: 0 },
+        { x: -10.4, y: 0.92, z: 0 }
+      );
+    }
+    this.playerBreadcrumbs.push({ x: plx, y: this.interiorFloorY, z: plz });
+
+    this.chasePhase = 'chasing';
+    this.deathScreen?.classList.add('hidden');
+    this.killSwishOverlay?.classList.add('hidden');
+    this.blinkOverlay?.classList.remove('closing', 'closed');
   }
 
   _triggerEyeBlinkPortraitSwap() {

@@ -60,6 +60,7 @@ export class NightForestWorld {
     this.studyDollAnchor = null;
     this.studyDollState = 'cupboard';
     this.smallDollCollected = false;
+    this.lastDollHideSpotIdx = -1;
     this.studyFloorY = 0.92;
     this.weepingFigureGroup = null;
     this.weepingFigureLocalPos = null;
@@ -1967,9 +1968,29 @@ export class NightForestWorld {
     // Keep front interior wall segmented around the doorway at x = -4.2
     uFront.visible = false;
     this._buildSegmentedWallX(hall, 5.52, -7.2, -1.2, topY, uRoomWallH, [-4.2], wallMat, 0);
-    const uWardrobe = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.35, 0.72), galTrimMat);
-    uWardrobe.position.set(-6.1, topY + 1.175, 9.8);
-    hall.add(uWardrobe);
+    // Hideable double-door wooden almirah replacing the corner wardrobe in the outer upper room
+    const upperAlmirah = this._createHideableAlmirah();
+    upperAlmirah.group.position.set(-6.1, topY, 9.95);
+    upperAlmirah.group.rotation.y = Math.PI;
+    hall.add(upperAlmirah.group);
+    this.hideSpots.push({
+      id: 'almirah_upper_outer',
+      type: 'almirah',
+      label: 'the almirah',
+      localX: -6.1,
+      localY: topY,
+      localZ: 9.45,
+      insideX: -6.1,
+      insideZ: 9.91,
+      insideEyeY: topY + 1.65,
+      insideYaw: 0,
+      exitX: -6.1,
+      exitZ: 8.75,
+      leftDoorPivot: upperAlmirah.leftDoorPivot,
+      rightDoorPivot: upperAlmirah.rightDoorPivot,
+      doorTarget: 0,
+      doorProgress: 0,
+    });
     const uTable = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.75), galWoodMat);
     uTable.position.set(-2.4, topY + 0.4, 9.6);
     hall.add(uTable);
@@ -2101,7 +2122,6 @@ export class NightForestWorld {
     hall.add(debris);
 
     // Main Hall Corner Hideable Almirah (to the left of the 3-drawer shelf near the front-right corner)
-    this.hideSpots = [];
     this.studyDollPortraitMat = null;
     this.girlDollNormalTex = null;
     this.girlDollHorrorTex = null;
@@ -2109,6 +2129,7 @@ export class NightForestWorld {
     this.studyDollAnchor = null;
     this.studyDollState = 'cupboard';
     this.smallDollCollected = false;
+    this.lastDollHideSpotIdx = -1;
     this.studyFloorY = 0.92;
     const hallAlmirah = this._createHideableAlmirah();
     hallAlmirah.group.position.set(2.85, floorY, -5.02);
@@ -4493,16 +4514,48 @@ export class NightForestWorld {
   }
 
   getCollectibleSmallDoll(worldX, worldZ, floorY = 0.92) {
-    if (this.smallDollCollected || !this.studyDollAnchor || floorY >= 3.5) return null;
+    if (this.smallDollCollected || !this.studyDollAnchor) return null;
     if (this.studyDollState === 'cupboard' && !this.studyCupboardOpen && this.studyCupboardProgress < 0.45) {
       return null;
     }
     const dollPos = new THREE.Vector3();
     this.studyDollAnchor.getWorldPosition(dollPos);
+    if (Math.abs(dollPos.y - floorY) > 1.8) return null;
     if (Math.hypot(worldX - dollPos.x, worldZ - dollPos.z) < 2.6) {
-      return { id: 'small_doll', name: 'Small Doll', isSmallDoll: true, collected: false };
+      return { id: 'small_doll', name: 'the doll', isSmallDoll: true, collected: false };
     }
     return null;
+  }
+
+  hideSmallDollRandomly() {
+    if (!this.studyDollAnchor) return;
+    const fy = this.studyFloorY;
+    const topY = fy + 3.74;
+    // Walkable hiding spots across the manor (never at doorpost, never in H spots, never in Puja Room)
+    const spots = [
+      { x: -13.1, y: fy, z: 4.45, rotY: 0.4 },     // Behind Grand Piano
+      { x: -17.6, y: fy, z: 4.35, rotY: -0.6 },    // Main Hall back-left corner near urn
+      { x: 5.8, y: fy, z: 11.4, rotY: 2.3 },       // Kitchen far corner
+      { x: 1.3, y: fy, z: 11.6, rotY: 0.2 },       // Kitchen side counter corner
+      { x: -3.9, y: fy, z: 6.4, rotY: -2.4 },      // Room 1 near front-right corner
+      { x: -9.0, y: fy, z: 11.1, rotY: 2.8 },      // Room 2 beside dresser
+      { x: -10.5, y: fy, z: -11.4, rotY: -0.5 },   // Room 3 beside desk/window
+      { x: -17.9, y: topY, z: -4.6, rotY: 0.8 },   // Upper Back Gallery corner
+      { x: 1.2, y: topY, z: -4.4, rotY: -1.1 },    // Upper Right Wing end
+    ];
+    let idx = Math.floor(Math.random() * spots.length);
+    if (spots.length > 1 && idx === this.lastDollHideSpotIdx) {
+      idx = (idx + 1) % spots.length;
+    }
+    this.lastDollHideSpotIdx = idx;
+    const spot = spots[idx];
+
+    this.studyDollAnchor.position.set(spot.x, spot.y + 0.02, spot.z);
+    this.studyDollAnchor.rotation.order = 'YXZ';
+    this.studyDollAnchor.rotation.set(0.08, spot.rotY, 0.05);
+    this.studyDollAnchor.visible = true;
+    this.smallDollCollected = false;
+    this.studyDollState = 'hidden_spot';
   }
 
   getNearestOpenManuscript(worldX, worldZ, floorY = 0.92) {
@@ -5064,6 +5117,33 @@ export class NightForestWorld {
       this.weepingRig.standingDemonGroup.position.set(0, 0, 0);
     }
     this.setWeepingFigurePose(0, 0);
+  }
+
+  respawnPuppetInBlockedRoom() {
+    if (!this.weepingFigureGroup) return;
+    const topY = 0.92 + 3.74;
+    this.weepingFigureGroup.position.set(-7.85, topY, 9.85);
+    this.weepingFigureGroup.rotation.set(0, -Math.PI * 0.75, 0);
+    if (this.weepingFigureLocalPos) {
+      this.weepingFigureLocalPos.set(-7.85, topY, 9.85);
+    }
+    if (this.weepingRig?.standingDemonGroup) {
+      this.weepingRig.standingDemonGroup.rotation.set(0, 0, 0);
+      this.weepingRig.standingDemonGroup.position.set(0, 0, 0);
+    }
+    this.weepingIsStanding = true;
+    this.setWeepingFigurePose(1, 0);
+
+    // Ensure Blocked Room & outer upper room doors are open so the chase continues cleanly
+    for (const doorId of ['upper_inner_right', 'upper_1_-4.2']) {
+      const d = this.interactiveDoors.find((item) => item.id === doorId);
+      if (d && !d.opened) {
+        d.opened = true;
+        d.opening = false;
+        d.animProgress = 1;
+        if (d.pivot) d.pivot.rotation.y = d.openAngle;
+      }
+    }
   }
 
   isLookingAtStudyDollPortrait(camera, playerPos, floorY = 0.92) {

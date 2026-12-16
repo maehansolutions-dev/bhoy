@@ -1064,3 +1064,10 @@ body,
   font-size: 1rem;
   color: #cbd5e1;
 }
+
+.death-actions {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}

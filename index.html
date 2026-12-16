@@ -94,7 +94,10 @@
       <div id="death-screen" class="death-screen hidden">
         <h2 class="death-title">YOU DIED</h2>
         <p class="death-sub">The puppet claimed you in Plot No 6.</p>
-        <button id="retry-btn" class="primary-btn">Try Again</button>
+        <div class="death-actions">
+          <button id="respawn-btn" class="primary-btn">Respawn</button>
+          <button id="start-again-btn" class="ghost-btn">Start Again</button>
+        </div>
       </div>
 
       <!-- Readable Manuscript Overlay -->
@@ -122,14 +125,16 @@
           </div>
 
           <div id="hud-checklist" class="hud-checklist hidden">
-            <div class="checklist-title">RITUAL ARTIFACTS (<span id="checklist-count">0</span>/6)</div>
+            <div id="checklist-title" class="checklist-title">RITUAL ARTIFACTS (<span id="checklist-count">0</span>/5)</div>
             <ul id="checklist-items" class="checklist-items">
               <li data-artifact="amulet"><span class="chk-box"></span>Artifact 1</li>
               <li data-artifact="ash_bowl"><span class="chk-box"></span>Artifact 2</li>
               <li data-artifact="bronze_lighter"><span class="chk-box"></span>Artifact 3</li>
               <li data-artifact="sindoor_box"><span class="chk-box"></span>Artifact 4</li>
               <li data-artifact="puppet_cross"><span class="chk-box"></span>Artifact 5</li>
-              <li data-artifact="small_doll"><span class="chk-box"></span>Artifact 6</li>
+            </ul>
+            <ul id="doll-checklist" class="checklist-items hidden">
+              <li data-artifact="small_doll"><span class="chk-box"></span>Now collect the doll</li>
             </ul>
             <div id="hud-checklist-hint" class="hud-checklist-hint hidden"></div>
           </div>
