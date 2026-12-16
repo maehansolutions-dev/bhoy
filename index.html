@@ -90,6 +90,23 @@
         <img src="/assets/crowbar_pry_scene.jpg" alt="Prying door with crowbar" class="crowbar-pry-img" />
       </div>
 
+      <!-- Climax Cutscene Overlay (Giant Puppet Growth / Burning in Flames) -->
+      <div id="climax-cutscene-overlay" class="climax-cutscene-overlay hidden" aria-hidden="true">
+        <img id="climax-cutscene-img" src="" alt="Climax Cutscene" class="climax-cutscene-img" />
+      </div>
+
+      <!-- Climax Flash of Light Overlay -->
+      <div id="climax-flash-overlay" class="climax-flash-overlay hidden" aria-hidden="true"></div>
+
+      <!-- Climax 10s Artifact Throw HUD -->
+      <div id="climax-throw-hud" class="climax-throw-hud hidden">
+        <div class="climax-throw-title">PRESS [T] TO THROW ALL ARTIFACTS!</div>
+        <div class="climax-throw-stats">
+          <span id="climax-throw-count">0 / 6 Thrown</span>
+          <span id="climax-throw-timer" class="climax-throw-timer">10.0s</span>
+        </div>
+      </div>
+
       <!-- Dark Screen + White Kill Swish Overlay -->
       <div id="kill-swish-overlay" class="kill-swish-overlay hidden" aria-hidden="true">
         <div class="kill-swish-line"></div>
@@ -196,6 +213,8 @@
             <button id="drawer-btn-1" class="action-btn drawer-btn" type="button">DRAWER 2</button>
             <button id="drawer-btn-2" class="action-btn drawer-btn" type="button">DRAWER 3</button>
           </div>
+          <button id="throw-btn" class="action-btn prompt-highlight hidden">THROW [T]</button>
+          <button id="collect-btn" class="action-btn prompt-highlight hidden">COLLECT [C]</button>
           <button id="pry-btn" class="action-btn prompt-highlight hidden">PRY OPEN [K]</button>
           <button id="hide-btn" class="action-btn prompt-highlight hidden">HIDE [H]</button>
           <button id="cupboard-btn" class="action-btn prompt-highlight hidden">OPEN ALMIRAH [O]</button>

@@ -46,6 +46,10 @@ export class AudioManager {
     this.clockTickAudio.volume = 0;
     this.clockTickAudio.preload = 'auto';
 
+    this.screamAudio = new Audio('/sounds/scream.mp3.mpeg');
+    this.screamAudio.volume = 1.0;
+    this.screamAudio.preload = 'auto';
+
     this.pianoStrumAudio = new Audio('/sounds/pianostrum.mpeg');
     this.pianoStrumAudio.volume = 0.95;
     this.pianoStrumAudio.preload = 'auto';
@@ -527,5 +531,11 @@ export class AudioManager {
     }
     const proximity = Math.max(0, 1 - distToClock / 2.6);
     this.clockTickAudio.volume = Math.min(0.85, 0.25 + proximity * 0.6);
+  }
+
+  playScream() {
+    this.screamAudio.volume = 1.0;
+    this.screamAudio.currentTime = 0;
+    this.screamAudio.play().catch((err) => console.warn('Scream play failed:', err));
   }
 }

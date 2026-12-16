@@ -91,9 +91,18 @@ class HorrorGame {
     this.hideBtn = document.getElementById('hide-btn');
     this.cupboardBtn = document.getElementById('cupboard-btn');
     this.pryBtn = document.getElementById('pry-btn');
+    this.collectBtn = document.getElementById('collect-btn');
+    this.throwBtn = document.getElementById('throw-btn');
     this.crowbarPryOverlay = document.getElementById('crowbar-pry-overlay');
+    this.climaxCutsceneOverlay = document.getElementById('climax-cutscene-overlay');
+    this.climaxCutsceneImg = document.getElementById('climax-cutscene-img');
+    this.climaxFlashOverlay = document.getElementById('climax-flash-overlay');
+    this.climaxThrowHud = document.getElementById('climax-throw-hud');
+    this.climaxThrowCountEl = document.getElementById('climax-throw-count');
+    this.climaxThrowTimerEl = document.getElementById('climax-throw-timer');
     this.hasCrowbar = false;
     this.isPryingDoor = false;
+    this.climaxState = null;
     this.drawerBtns = document.getElementById('drawer-btns');
     this.drawerBtn0 = document.getElementById('drawer-btn-0');
     this.drawerBtn1 = document.getElementById('drawer-btn-1');
@@ -407,6 +416,74 @@ class HorrorGame {
         this.controls.onPryDoor?.();
       });
     }
+
+    this.controls.onCollectArtifact = () => {
+      if (
+        this.state !== STATE.ON_FOOT ||
+        (!this.world.doorOpened && !this.world.frontDoorLocked) ||
+        this.manuscriptOpen ||
+        this.hideState ||
+        !this.hasDiscoveredManuscript3
+      ) {
+        return;
+      }
+      const canCollectDoll = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
+      const target =
+        this.world.getCollectibleArtifactInOpenDrawer(
+          this.playerPos.x,
+          this.playerPos.z,
+          this.interiorFloorY
+        ) ||
+        (canCollectDoll
+          ? this.world.getCollectibleSmallDoll(
+              this.playerPos.x,
+              this.playerPos.z,
+              this.interiorFloorY
+            )
+          : null);
+      if (!target || !this.world.collectArtifact(target)) return;
+
+      this.collectedArtifacts.add(target.id);
+      if (target.id === 'small_doll') {
+        this.dollDeliveryTimer = 40.0;
+        this.dollNoticeTimer = 3.5;
+        this.dollNoticeMsg = 'Take the doll to the Puja Room within 40s!';
+      } else if (this._hasAllFiveArtifacts()) {
+        if (!this.dollHiddenInManor) {
+          this.dollHiddenInManor = true;
+          this.world.hideSmallDollRandomly();
+        }
+        this.dollNoticeTimer = 4.5;
+        this.dollNoticeMsg = 'All 5 artifacts collected! Now find and collect the doll!';
+      }
+      this._refreshChecklistUI();
+    };
+    if (this.collectBtn) {
+      this.collectBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controls.onCollectArtifact?.();
+      });
+    }
+
+    this.controls.onThrowArtifact = () => {
+      if (!this.climaxState || this.climaxState.phase !== 'throw_artifacts') return;
+      if (this.climaxState.thrownCount >= 6) return;
+      this.climaxState.thrownCount += 1;
+      const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
+      this._spawnThrownArtifactProjectile(mansionBaseX);
+      if (this.climaxThrowCountEl) {
+        this.climaxThrowCountEl.textContent = `${this.climaxState.thrownCount} / 6 Thrown`;
+      }
+      if (this.climaxState.thrownCount >= 6) {
+        this._triggerClimaxFlashAndBurn();
+      }
+    };
+    if (this.throwBtn) {
+      this.throwBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controls.onThrowArtifact?.();
+      });
+    }
     [this.drawerBtn0, this.drawerBtn1, this.drawerBtn2].forEach((btn, idx) => {
       btn?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -454,38 +531,6 @@ class HorrorGame {
             this.dollNoticeTimer = 5.0;
             this.dollNoticeMsg = 'Picked up the Crowbar! Use [K] inside the Blocked Room to pry open the locked door.';
             return;
-          }
-        }
-      }
-
-      // 2. Check collectible artifacts (after Manuscript 3) & smaller doll (after all 5 artifacts)
-      if (this.hasDiscoveredManuscript3) {
-        const canCollectDoll = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
-        const artTargets = this.world.getArtifactRayTargets(canCollectDoll);
-        if (artTargets.length > 0) {
-          const artHits = this.raycaster.intersectObjects(artTargets, true);
-          if (artHits.length > 0 && artHits[0].distance < 4.2) {
-            let obj = artHits[0].object;
-            while (obj && !obj.userData?.collectibleArtifactId) {
-              obj = obj.parent;
-            }
-            const artId = obj?.userData?.collectibleArtifactId;
-            if (artId && this.world.collectArtifactById(artId)) {
-              this.collectedArtifacts.add(artId);
-              if (artId === 'small_doll') {
-                this.dollDeliveryTimer = 40.0;
-                this.dollNoticeTimer = 3.5;
-                this.dollNoticeMsg = 'Take the doll to the Puja Room within 40s!';
-              } else if (this._hasAllFiveArtifacts()) {
-                if (!this.dollHiddenInManor) {
-                  this.dollHiddenInManor = true;
-                  this.world.hideSmallDollRandomly();
-                }
-                this.dollNoticeTimer = 4.5;
-                this.dollNoticeMsg = 'All 5 artifacts collected! Now find and collect the doll!';
-              }
-              this._refreshChecklistUI();
-            }
           }
         }
       }
@@ -763,6 +808,12 @@ class HorrorGame {
   }
 
   _updateOnFoot(dt) {
+    if (this.climaxState) {
+      const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
+      this._updateClimax(dt, mansionBaseX);
+      return;
+    }
+
     const input = this.controls.getMovement();
     const look = this.controls.consumeLookDelta();
 
@@ -864,6 +915,8 @@ class HorrorGame {
       }
       this.cupboardBtn?.classList.add('hidden');
       this.pryBtn?.classList.add('hidden');
+      this.collectBtn?.classList.add('hidden');
+      this.throwBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
       this.openDoorBtn.classList.add('hidden');
       this.hudStance.textContent = 'HIDING';
@@ -1270,15 +1323,19 @@ class HorrorGame {
           );
           if (openArt && this.hasDiscoveredManuscript3) {
             this.hudObjective.textContent = openArt.isSmallDoll
-              ? 'Click on the doll to collect'
-              : 'Click on the artifact to collect';
+              ? 'Press C to collect the doll'
+              : 'Press C to collect the artifact';
+            this.collectBtn?.classList.remove('hidden');
           } else if (openMs) {
+            this.collectBtn?.classList.add('hidden');
             this.hudObjective.textContent = 'Click on the manuscript to read';
           } else if (nearBlockedEscapeDoor) {
+            this.collectBtn?.classList.add('hidden');
             this.hudObjective.textContent = this.hasCrowbar
               ? 'Press K to pry open the door with the crowbar'
               : 'Locked from inside — find the crowbar on the opposite upper corridor';
           } else if (hideSpot) {
+            this.collectBtn?.classList.add('hidden');
             this.hudObjective.textContent =
               hideSpot.type === 'almirah'
                 ? 'Press H to hide inside the almirah'
@@ -1329,6 +1386,7 @@ class HorrorGame {
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
       this.pryBtn?.classList.add('hidden');
+      this.collectBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
     } else {
       this.interiorFloorY = 0.92;
@@ -1336,7 +1394,12 @@ class HorrorGame {
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
       this.pryBtn?.classList.add('hidden');
+      this.collectBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
+      if (this.dollDeliveredToPuja && !this.climaxState) {
+        this._startClimaxOutsideFollow(mansionBaseX);
+        return;
+      }
     }
 
     const nearDoor = onStairsCorridor && this.playerPos.x <= cx + MANSION_OFFSET_X + 9.5;
@@ -1358,6 +1421,182 @@ class HorrorGame {
     this.hudStance.textContent = !isMoving ? 'IDLE' : wantsRun ? 'RUNNING' : 'WALKING';
     this.staminaFill.style.width = `${this.stamina}%`;
     this.staminaFill.style.background = this.stamina < 25 ? '#ef4444' : '#22c55e';
+  }
+
+  _startClimaxOutsideFollow(mansionBaseX) {
+    this.hideBtn?.classList.add('hidden');
+    this.cupboardBtn?.classList.add('hidden');
+    this.pryBtn?.classList.add('hidden');
+    this.collectBtn?.classList.add('hidden');
+    this.openDoorBtn?.classList.add('hidden');
+    this.drawerBtns?.classList.add('hidden');
+    this.puppetChasing = true;
+    const fg = this.world.weepingFigureGroup;
+    if (fg) {
+      fg.visible = true;
+      fg.position.set(5.8, 0.92, 0);
+      fg.scale.setScalar(1.0);
+    }
+    this.climaxState = {
+      phase: 'outside_follow',
+      timer: 0,
+      throwRemaining: 10.0,
+      thrownCount: 0,
+      projectiles: [],
+    };
+    this.hudObjective.textContent = 'Run outside — something is following you!';
+  }
+
+  _spawnThrownArtifactProjectile(mansionBaseX) {
+    const fg = this.world.weepingFigureGroup;
+    const target = fg
+      ? fg.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 4.2, 0))
+      : new THREE.Vector3(mansionBaseX + 10.5, 5.2, MANSION_Z);
+    const orb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.24, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+    );
+    orb.position.copy(this.camera.position).add(new THREE.Vector3(-0.3, -0.2, 0));
+    this.scene.add(orb);
+    this.climaxState.projectiles.push({
+      mesh: orb,
+      start: orb.position.clone(),
+      target,
+      t: 0,
+    });
+    this.audio.playCupboardThud();
+  }
+
+  _triggerClimaxFlashAndBurn() {
+    if (!this.climaxState) return;
+    this.climaxState.phase = 'flash_scream';
+    this.climaxState.timer = 0;
+    this.climaxThrowHud?.classList.add('hidden');
+    this.throwBtn?.classList.add('hidden');
+    if (this.climaxFlashOverlay) {
+      this.climaxFlashOverlay.classList.remove('hidden');
+    }
+    this.audio.playScream();
+    this.audio.updateDollWalk(false);
+  }
+
+  _updateClimax(dt, mansionBaseX) {
+    const cs = this.climaxState;
+    if (!cs) return;
+    cs.timer += dt;
+
+    // Animate any in-flight thrown artifact projectiles
+    for (let i = cs.projectiles.length - 1; i >= 0; i--) {
+      const p = cs.projectiles[i];
+      p.t += dt * 3.0;
+      if (p.t >= 1) {
+        this.scene.remove(p.mesh);
+        cs.projectiles.splice(i, 1);
+      } else {
+        p.mesh.position.lerpVectors(p.start, p.target, p.t);
+        p.mesh.rotation.x += dt * 10;
+        p.mesh.rotation.y += dt * 12;
+      }
+    }
+
+    const fg = this.world.weepingFigureGroup;
+    if (cs.phase === 'outside_follow') {
+      if (fg) {
+        fg.position.x = Math.min(10.5, fg.position.x + 2.4 * dt);
+        fg.position.y = 0.92;
+        fg.position.z += (0 - fg.position.z) * Math.min(1, dt * 4);
+        fg.rotation.y = Math.PI / 2;
+      }
+      this.audio.updateDollWalk(true, 1.0);
+      this.playerPos.x = Math.max(mansionBaseX + 18.0, this.playerPos.x);
+      this.camera.position.set(this.playerPos.x, 1.65, this.playerPos.z);
+      this.camera.lookAt(mansionBaseX + 10.5, 2.2, MANSION_Z);
+      if ((fg && fg.position.x >= 10.4) || cs.timer >= 2.2) {
+        cs.phase = 'growth_cutscene';
+        cs.timer = 0;
+        this.audio.updateDollWalk(false);
+        if (this.climaxCutsceneImg && this.climaxCutsceneOverlay) {
+          this.climaxCutsceneImg.src = '/assets/climax_giant_puppet.jpg';
+          this.climaxCutsceneImg.className = 'climax-cutscene-img climax-grow-anim';
+          this.climaxCutsceneOverlay.classList.remove('hidden');
+        }
+      }
+      return;
+    }
+
+    if (cs.phase === 'growth_cutscene') {
+      const p = Math.min(1, cs.timer / 3.6);
+      if (fg) {
+        fg.scale.setScalar(1.0 + p * 3.4);
+        fg.position.set(10.5, 0.92, 0);
+        fg.rotation.y = Math.PI / 2;
+      }
+      const levY = 1.65 + p * 4.8;
+      this.camera.position.set(mansionBaseX + 19.5, levY, MANSION_Z);
+      this.camera.lookAt(mansionBaseX + 10.5, 4.2, MANSION_Z);
+      if (cs.timer >= 3.6) {
+        this.climaxCutsceneOverlay?.classList.add('hidden');
+        cs.phase = 'throw_artifacts';
+        cs.timer = 0;
+        cs.throwRemaining = 10.0;
+        this.climaxThrowHud?.classList.remove('hidden');
+        this.throwBtn?.classList.remove('hidden');
+        if (this.climaxThrowCountEl) {
+          this.climaxThrowCountEl.textContent = `${cs.thrownCount} / 6 Thrown`;
+        }
+      }
+      return;
+    }
+
+    if (cs.phase === 'throw_artifacts') {
+      cs.throwRemaining = Math.max(0, cs.throwRemaining - dt);
+      if (this.climaxThrowTimerEl) {
+        this.climaxThrowTimerEl.textContent = `${cs.throwRemaining.toFixed(1)}s`;
+      }
+      this.camera.position.set(
+        mansionBaseX + 19.5,
+        6.45 + Math.sin(performance.now() * 0.003) * 0.14,
+        MANSION_Z
+      );
+      this.camera.lookAt(mansionBaseX + 10.5, 4.6, MANSION_Z);
+      if (cs.throwRemaining <= 0 && cs.thrownCount < 6) {
+        this.climaxThrowHud?.classList.add('hidden');
+        this.throwBtn?.classList.add('hidden');
+        this.climaxState = null;
+        this._triggerPuppetCatchSequence();
+      }
+      return;
+    }
+
+    if (cs.phase === 'flash_scream') {
+      if (cs.timer >= 0.9) {
+        this.climaxFlashOverlay?.classList.add('hidden');
+        cs.phase = 'burn_cutscene';
+        cs.timer = 0;
+        if (this.climaxCutsceneImg && this.climaxCutsceneOverlay) {
+          this.climaxCutsceneImg.src = '/assets/climax_puppet_burning.jpg';
+          this.climaxCutsceneImg.className = 'climax-cutscene-img climax-burn-anim';
+          this.climaxCutsceneOverlay.classList.remove('hidden');
+        }
+      }
+      return;
+    }
+
+    if (cs.phase === 'burn_cutscene') {
+      if (cs.timer >= 3.6) {
+        this.climaxCutsceneOverlay?.classList.add('hidden');
+        if (fg) fg.visible = false;
+        cs.phase = 'shutter_close';
+        cs.timer = 0;
+        this.blinkOverlay?.classList.add('closing', 'closed');
+        this.hudObjective.textContent = 'The curse of Plot No 6 has ended...';
+      }
+      return;
+    }
+
+    if (cs.phase === 'shutter_close') {
+      this.audio.updateDollWalk(false);
+    }
   }
 
   _openManuscript(src, id = '') {
