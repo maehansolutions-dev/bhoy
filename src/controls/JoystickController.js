@@ -31,6 +31,7 @@ export class JoystickController {
     this.onToggleCupboard = null;
     this.onCollectArtifact = null;
     this.onToggleHide = null;
+    this.onPryDoor = null;
 
     this._bindEvents();
   }
@@ -69,6 +70,9 @@ export class JoystickController {
       }
       if (e.code === 'KeyH' && !e.repeat && this.onToggleHide) {
         this.onToggleHide();
+      }
+      if (e.code === 'KeyK' && !e.repeat && this.onPryDoor) {
+        this.onPryDoor();
       }
     });
 

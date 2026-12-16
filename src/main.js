@@ -90,6 +90,10 @@ class HorrorGame {
     this.openDoorBtn = document.getElementById('open-door-btn');
     this.hideBtn = document.getElementById('hide-btn');
     this.cupboardBtn = document.getElementById('cupboard-btn');
+    this.pryBtn = document.getElementById('pry-btn');
+    this.crowbarPryOverlay = document.getElementById('crowbar-pry-overlay');
+    this.hasCrowbar = false;
+    this.isPryingDoor = false;
     this.drawerBtns = document.getElementById('drawer-btns');
     this.drawerBtn0 = document.getElementById('drawer-btn-0');
     this.drawerBtn1 = document.getElementById('drawer-btn-1');
@@ -358,6 +362,45 @@ class HorrorGame {
         this.controls.onToggleCupboard?.();
       });
     }
+    this.controls.onPryDoor = () => {
+      if (
+        this.state !== STATE.ON_FOOT ||
+        this.manuscriptOpen ||
+        this.hideState ||
+        this.isPryingDoor
+      ) {
+        return;
+      }
+      if (
+        !this.hasCrowbar ||
+        !this.world.isNearBlockedEscapeDoor(
+          this.playerPos.x,
+          this.playerPos.z,
+          this.interiorFloorY
+        )
+      ) {
+        return;
+      }
+      this.isPryingDoor = true;
+      this.pryBtn?.classList.add('hidden');
+      this.crowbarPryOverlay?.classList.remove('hidden');
+      this.audio.playCupboardThud();
+      setTimeout(() => {
+        this.crowbarPryOverlay?.classList.add('hidden');
+        if (this.world.pryOpenBlockedDoor()) {
+          this.audio.playDoorCreak();
+          this.dollNoticeTimer = 4.0;
+          this.dollNoticeMsg = 'Pried open the Blocked Room door!';
+        }
+        this.isPryingDoor = false;
+      }, 1450);
+    };
+    if (this.pryBtn) {
+      this.pryBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controls.onPryDoor?.();
+      });
+    }
     [this.drawerBtn0, this.drawerBtn1, this.drawerBtn2].forEach((btn, idx) => {
       btn?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -390,6 +433,20 @@ class HorrorGame {
           const { manuscriptSrc, manuscriptId } = hits[0].object?.userData || {};
           if (manuscriptSrc) {
             this._openManuscript(manuscriptSrc, manuscriptId);
+            return;
+          }
+        }
+      }
+
+      // 1b. Check crowbar pickup on the opposite upper corridor
+      const crowbarTarget = this.world.getCrowbarRayTarget();
+      if (crowbarTarget) {
+        const cbHits = this.raycaster.intersectObject(crowbarTarget, true);
+        if (cbHits.length > 0 && cbHits[0].distance < 4.2) {
+          if (this.world.collectCrowbar()) {
+            this.hasCrowbar = true;
+            this.dollNoticeTimer = 5.0;
+            this.dollNoticeMsg = 'Picked up the Crowbar! Use [K] inside the Blocked Room to pry open the locked door.';
             return;
           }
         }
@@ -800,6 +857,7 @@ class HorrorGame {
         this.hideBtn.classList.remove('hidden');
       }
       this.cupboardBtn?.classList.add('hidden');
+      this.pryBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
       this.openDoorBtn.classList.add('hidden');
       this.hudStance.textContent = 'HIDING';
@@ -879,7 +937,9 @@ class HorrorGame {
       const lz = this.playerPos.z - MANSION_Z;
       if (this.interiorFloorY >= 4.45) {
         let minZ = MANSION_Z - 5.0;
-        const nearUpperDoor = this.world.isRoomOpen('upper_1_-4.2') && lx > -5.1 && lx < -3.3;
+        const nearUpperDoor =
+          (this.world.isRoomOpen('upper_1_-4.2') && lx > -5.1 && lx < -3.3) ||
+          (this.world.isRoomOpen('upper_1_-10.4') && lx > -11.3 && lx < -9.5);
         const inUpperRoom = this.playerPos.z > MANSION_Z + 5.2;
         let maxZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 10.0 : MANSION_Z + 5.0;
         if (lx > -16.05) {
@@ -1072,8 +1132,10 @@ class HorrorGame {
           if (inPuja) {
             this.dollDeliveredToPuja = true;
             this.dollDeliveryTimer = 0;
-            this.dollNoticeTimer = 5.0;
-            this.dollNoticeMsg = 'You brought the doll to the Puja Room!';
+            this.dollNoticeTimer = 6.0;
+            this.dollNoticeMsg = 'You brought the doll to the Puja Room! The main front door is now open — escape outside!';
+            this.world.unlockAndOpenFrontDoor();
+            this.audio.playDoorCreak();
           } else {
             this.dollDeliveryTimer -= dt;
             if (this.dollDeliveryTimer <= 0) {
@@ -1120,6 +1182,18 @@ class HorrorGame {
           this.cupboardBtn.classList.remove('hidden');
         } else {
           this.cupboardBtn.classList.add('hidden');
+        }
+      }
+      const nearBlockedEscapeDoor = this.world.isNearBlockedEscapeDoor(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (this.pryBtn) {
+        if (!nearestRoomDoor && this.hasCrowbar && nearBlockedEscapeDoor && !this.isPryingDoor) {
+          this.pryBtn.classList.remove('hidden');
+        } else {
+          this.pryBtn.classList.add('hidden');
         }
       }
 
@@ -1194,6 +1268,10 @@ class HorrorGame {
               : 'Click on the artifact to collect';
           } else if (openMs) {
             this.hudObjective.textContent = 'Click on the manuscript to read';
+          } else if (nearBlockedEscapeDoor) {
+            this.hudObjective.textContent = this.hasCrowbar
+              ? 'Press K to pry open the door with the crowbar'
+              : 'Locked from inside — find the crowbar on the opposite upper corridor';
           } else if (hideSpot) {
             this.hudObjective.textContent =
               hideSpot.type === 'almirah'
@@ -1244,12 +1322,14 @@ class HorrorGame {
       this.audio.updateBlockedRoomWeeping(false);
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
+      this.pryBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
     } else {
       this.interiorFloorY = 0.92;
       this.audio.updateBlockedRoomWeeping(false);
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
+      this.pryBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
     }
 
@@ -1360,10 +1440,10 @@ class HorrorGame {
     }
 
     const artRatio = Math.min(5, this.collectedArtifacts.size) / 5;
-    const baseSpeed = 1.55 + artRatio * (2.35 - 1.55);
-    const slowSpeed = 2.15 + artRatio * (3.05 - 2.15);
-    const baseCadence = 4.8 + artRatio * (6.4 - 4.8);
-    const slowCadence = 7.2 + artRatio * (9.5 - 7.2);
+    const baseSpeed = 0.78 + artRatio * (1.18 - 0.78);
+    const slowSpeed = 1.08 + artRatio * (1.52 - 1.08);
+    const baseCadence = 3.2 + artRatio * (4.2 - 3.2);
+    const slowCadence = 4.6 + artRatio * (6.0 - 4.6);
 
     const playerSlowed = !this.hideState && (!playerIsMoving || !playerWantsRun);
     const chaseSpeed = playerSlowed ? slowSpeed : baseSpeed;

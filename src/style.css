@@ -1071,3 +1071,48 @@ body,
   flex-wrap: wrap;
   justify-content: center;
 }
+
+/* ==================== CROWBAR PRY DOOR OVERLAY ==================== */
+.crowbar-pry-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(2, 3, 5, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.crowbar-pry-overlay.hidden {
+  display: none;
+}
+
+.crowbar-pry-img {
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  animation: crowbarPryShake 1.45s ease-in-out forwards;
+}
+
+@keyframes crowbarPryShake {
+  0% {
+    transform: scale(1.02) translate(0, 0) rotate(0deg);
+    opacity: 0.2;
+  }
+  20% {
+    transform: scale(1.06) translate(-10px, 6px) rotate(-1.4deg);
+    opacity: 1;
+  }
+  45% {
+    transform: scale(1.09) translate(12px, -8px) rotate(1.6deg);
+  }
+  70% {
+    transform: scale(1.12) translate(-8px, 5px) rotate(-1.2deg);
+  }
+  100% {
+    transform: scale(1.16) translate(0, 0) rotate(0deg);
+    opacity: 0;
+  }
+}

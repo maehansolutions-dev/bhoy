@@ -1344,7 +1344,7 @@ export class NightForestWorld {
     const kitchenStartX = 0.2;
     const upperStartY = floorY + 3.74;
     this._buildSegmentedWallX(hall, 5.5, backX, kitchenStartX, floorY, 3.74, [-9.5, -5.5], wallMat, Math.PI);
-    this._buildSegmentedWallX(hall, 5.5, backX, kitchenStartX, upperStartY, ceilingY - upperStartY, [-4.2], wallMat, Math.PI);
+    this._buildSegmentedWallX(hall, 5.5, backX, kitchenStartX, upperStartY, ceilingY - upperStartY, [-10.4, -4.2], wallMat, Math.PI);
 
     // 4 Interactive Room Doors along the ground-floor corridor (all openable by Ctrl+B)
     const door1Obj = this._createClosedRoomDoor('Room 1');
@@ -1675,6 +1675,15 @@ export class NightForestWorld {
       addUpperSconce(-1.2, side * 5.42, rot);
     }
 
+    // Crowbar placed at a random spot on the opposite upper corridor (side = -1, right gallery wing)
+    this.crowbarCollected = false;
+    this.crowbarMesh = this._createCrowbarMesh();
+    const crowbarX = -13.5 + Math.random() * 13.0;
+    const crowbarZ = -4.55 + Math.random() * 0.9;
+    this.crowbarMesh.position.set(crowbarX, topY + 0.025, crowbarZ);
+    this.crowbarMesh.rotation.y = (Math.random() - 0.5) * 1.1;
+    hall.add(this.crowbarMesh);
+
     // Mounted Stuffed Stag Head Trophy on the upper left gallery wall between the two doors (above the sconce)
     const stagCanvas = document.createElement('canvas');
     stagCanvas.width = 512;
@@ -1887,9 +1896,7 @@ export class NightForestWorld {
     uAdjBack.rotation.y = Math.PI;
     uAdjBack.position.set(-9.7, topY + uRoomWallH * 0.5, 10.5);
     hall.add(uAdjBack);
-    const uAdjFront = new THREE.Mesh(new THREE.PlaneGeometry(5.0, uRoomWallH), wallMat);
-    uAdjFront.position.set(-9.7, topY + uRoomWallH * 0.5, 5.52);
-    hall.add(uAdjFront);
+    this._buildSegmentedWallX(hall, 5.52, -12.2, -7.2, topY, uRoomWallH, [-10.4], wallMat, 0);
     const uAdjOuter = new THREE.Mesh(new THREE.PlaneGeometry(5.0, uRoomWallH), wallMat);
     uAdjOuter.rotation.y = Math.PI / 2;
     uAdjOuter.position.set(-12.2, topY + uRoomWallH * 0.5, 8.0);
@@ -5440,12 +5447,94 @@ export class NightForestWorld {
     return true;
   }
 
+  _createCrowbarMesh() {
+    const tex = new THREE.TextureLoader().load('/assets/crowbar_tex.jpg');
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.52,
+      metalness: 0.72,
+    });
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.62, 10), mat);
+    shaft.rotation.z = Math.PI / 2;
+    g.add(shaft);
+
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 8, 14, Math.PI * 0.8), mat);
+    hook.position.set(0.31, 0, -0.055);
+    hook.rotation.x = Math.PI / 2;
+    hook.rotation.z = -Math.PI * 0.25;
+    g.add(hook);
+
+    const chisel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.01, 0.032), mat);
+    chisel.position.set(-0.34, 0, 0.012);
+    chisel.rotation.y = 0.28;
+    g.add(chisel);
+
+    // Subtle invisible click-target box so it's easy to tap/click on desktop & mobile
+    const hitBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.25, 0.35),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    g.add(hitBox);
+    g.traverse((c) => {
+      if (c.isMesh) c.userData.isCrowbar = true;
+    });
+    return g;
+  }
+
+  getCrowbarRayTarget() {
+    if (this.crowbarCollected || !this.crowbarMesh || !this.crowbarMesh.visible) return null;
+    return this.crowbarMesh;
+  }
+
+  collectCrowbar() {
+    if (this.crowbarCollected || !this.crowbarMesh) return false;
+    this.crowbarCollected = true;
+    this.crowbarMesh.visible = false;
+    return true;
+  }
+
+  isNearBlockedEscapeDoor(worldX, worldZ, floorY = 0.92) {
+    const d = this.interactiveDoors.find((item) => item.id === 'upper_1_-10.4');
+    if (!d || d.opened || d.opening) return false;
+    if (Math.abs((d.localY ?? 4.66) - floorY) > 1.5) return false;
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    if (lz < 5.45 || lz > 8.2) return false;
+    return Math.hypot(lx - d.localX, lz - d.localZ) < 2.6;
+  }
+
+  pryOpenBlockedDoor() {
+    const d = this.interactiveDoors.find((item) => item.id === 'upper_1_-10.4');
+    if (!d || d.opened || d.opening) return false;
+    d.locked = false;
+    d.opened = true;
+    d.opening = true;
+    d.animElapsed = 0;
+    d.animProgress = 0;
+    return true;
+  }
+
   openFrontDoor() {
     if (this.frontDoorLocked || this.doorOpened || this.doorOpening) return false;
     this.doorOpened = true;
     this.doorOpening = true;
     this.doorAnimElapsed = 0;
     this.doorAnimProgress = 0;
+    if (this.interiorGroup) this.interiorGroup.visible = true;
+    return true;
+  }
+
+  unlockAndOpenFrontDoor() {
+    this.frontDoorLocked = false;
+    if (!this.doorOpened && !this.doorOpening) {
+      this.doorOpened = true;
+      this.doorOpening = true;
+      this.doorAnimElapsed = 0;
+      this.doorAnimProgress = 0;
+    }
     if (this.interiorGroup) this.interiorGroup.visible = true;
     return true;
   }
