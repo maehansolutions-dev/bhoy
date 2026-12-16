@@ -3897,6 +3897,7 @@ export class NightForestWorld {
     };
     this.shelfInstances.push(pujaShelfEntry);
     if (pujaShelf.amuletMesh) {
+      pujaShelf.amuletMesh.userData.collectibleArtifactId = 'amulet';
       this.collectibleArtifacts.push({
         id: 'amulet',
         name: 'Sun Medallion Amulet',
@@ -3977,6 +3978,7 @@ export class NightForestWorld {
       const chosenDrawerIdx = Math.floor(Math.random() * 3);
       const art = ritualArtifacts[sIdx];
       if (art) {
+        art.mesh.userData.collectibleArtifactId = art.id;
         art.mesh.position.set(0, -0.09, -0.05);
         shelfEntry.drawers[chosenDrawerIdx].group.add(art.mesh);
         this.collectibleArtifacts.push({
@@ -4511,6 +4513,38 @@ export class NightForestWorld {
     artifact.collected = true;
     artifact.mesh.visible = false;
     return true;
+  }
+
+  collectArtifactById(id) {
+    if (id === 'small_doll') {
+      if (this.smallDollCollected) return false;
+      this.smallDollCollected = true;
+      if (this.studyDollAnchor) this.studyDollAnchor.visible = false;
+      return true;
+    }
+    const art = this.collectibleArtifacts.find((a) => a.id === id);
+    return this.collectArtifact(art);
+  }
+
+  getArtifactRayTargets(canCollectDoll = false) {
+    const targets = [];
+    for (const art of this.collectibleArtifacts) {
+      if (art.collected || !art.mesh) continue;
+      const d = art.shelf.drawers[art.drawerIndex];
+      if (d && (d.open || d.progress > 0.45)) {
+        targets.push(art.mesh);
+      }
+    }
+    if (
+      canCollectDoll &&
+      !this.smallDollCollected &&
+      this.studyDollAnchor &&
+      this.studyDollAnchor.visible
+    ) {
+      this.studyDollAnchor.userData.collectibleArtifactId = 'small_doll';
+      targets.push(this.studyDollAnchor);
+    }
+    return targets;
   }
 
   getCollectibleSmallDoll(worldX, worldZ, floorY = 0.92) {

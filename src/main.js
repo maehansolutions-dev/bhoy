@@ -90,7 +90,6 @@ class HorrorGame {
     this.openDoorBtn = document.getElementById('open-door-btn');
     this.hideBtn = document.getElementById('hide-btn');
     this.cupboardBtn = document.getElementById('cupboard-btn');
-    this.collectBtn = document.getElementById('collect-btn');
     this.drawerBtns = document.getElementById('drawer-btns');
     this.drawerBtn0 = document.getElementById('drawer-btn-0');
     this.drawerBtn1 = document.getElementById('drawer-btn-1');
@@ -359,12 +358,6 @@ class HorrorGame {
         this.controls.onToggleCupboard?.();
       });
     }
-    if (this.collectBtn) {
-      this.collectBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.controls.onCollectArtifact?.();
-      });
-    }
     [this.drawerBtn0, this.drawerBtn1, this.drawerBtn2].forEach((btn, idx) => {
       btn?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -372,51 +365,14 @@ class HorrorGame {
       });
     });
 
-    this.controls.onCollectArtifact = () => {
+    this.canvas.addEventListener('pointerdown', (e) => {
       if (
         this.state !== STATE.ON_FOOT ||
-        !this.world.doorOpened && !this.world.frontDoorLocked ||
-        this.manuscriptOpen ||
-        !this.hasDiscoveredManuscript3
+        (!this.world.doorOpened && !this.world.frontDoorLocked) ||
+        this.manuscriptOpen
       ) {
         return;
       }
-      const canCollectDoll = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
-      const art =
-        this.world.getCollectibleArtifactInOpenDrawer(
-          this.playerPos.x,
-          this.playerPos.z,
-          this.interiorFloorY
-        ) ||
-        (canCollectDoll
-          ? this.world.getCollectibleSmallDoll(
-              this.playerPos.x,
-              this.playerPos.z,
-              this.interiorFloorY
-            )
-          : null);
-      if (art && this.world.collectArtifact(art)) {
-        this.collectedArtifacts.add(art.id);
-        if (art.id === 'small_doll') {
-          this.dollDeliveryTimer = 40.0;
-          this.dollNoticeTimer = 3.5;
-          this.dollNoticeMsg = 'Take the doll to the Puja Room within 40s!';
-        } else if (this._hasAllFiveArtifacts()) {
-          if (!this.dollHiddenInManor) {
-            this.dollHiddenInManor = true;
-            this.world.hideSmallDollRandomly();
-          }
-          this.dollNoticeTimer = 4.5;
-          this.dollNoticeMsg = 'All 5 artifacts collected! Now find and collect the doll!';
-        }
-        this._refreshChecklistUI();
-      }
-    };
-
-    this.canvas.addEventListener('pointerdown', (e) => {
-      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened || this.manuscriptOpen) return;
-      const targets = this.world.getManuscriptRayTargets();
-      if (!targets.length) return;
       const ndc =
         document.pointerLockElement === this.canvas
           ? new THREE.Vector2(0, 0)
@@ -425,10 +381,50 @@ class HorrorGame {
               -(e.clientY / window.innerHeight) * 2 + 1
             );
       this.raycaster.setFromCamera(ndc, this.camera);
-      const hits = this.raycaster.intersectObjects(targets, false);
-      if (hits.length > 0 && hits[0].distance < 3.8) {
-        const { manuscriptSrc, manuscriptId } = hits[0].object?.userData || {};
-        if (manuscriptSrc) this._openManuscript(manuscriptSrc, manuscriptId);
+
+      // 1. Check manuscripts in open drawers
+      const msTargets = this.world.getManuscriptRayTargets();
+      if (msTargets.length > 0) {
+        const hits = this.raycaster.intersectObjects(msTargets, false);
+        if (hits.length > 0 && hits[0].distance < 3.8) {
+          const { manuscriptSrc, manuscriptId } = hits[0].object?.userData || {};
+          if (manuscriptSrc) {
+            this._openManuscript(manuscriptSrc, manuscriptId);
+            return;
+          }
+        }
+      }
+
+      // 2. Check collectible artifacts (after Manuscript 3) & smaller doll (after all 5 artifacts)
+      if (this.hasDiscoveredManuscript3) {
+        const canCollectDoll = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
+        const artTargets = this.world.getArtifactRayTargets(canCollectDoll);
+        if (artTargets.length > 0) {
+          const artHits = this.raycaster.intersectObjects(artTargets, true);
+          if (artHits.length > 0 && artHits[0].distance < 4.2) {
+            let obj = artHits[0].object;
+            while (obj && !obj.userData?.collectibleArtifactId) {
+              obj = obj.parent;
+            }
+            const artId = obj?.userData?.collectibleArtifactId;
+            if (artId && this.world.collectArtifactById(artId)) {
+              this.collectedArtifacts.add(artId);
+              if (artId === 'small_doll') {
+                this.dollDeliveryTimer = 40.0;
+                this.dollNoticeTimer = 3.5;
+                this.dollNoticeMsg = 'Take the doll to the Puja Room within 40s!';
+              } else if (this._hasAllFiveArtifacts()) {
+                if (!this.dollHiddenInManor) {
+                  this.dollHiddenInManor = true;
+                  this.world.hideSmallDollRandomly();
+                }
+                this.dollNoticeTimer = 4.5;
+                this.dollNoticeMsg = 'All 5 artifacts collected! Now find and collect the doll!';
+              }
+              this._refreshChecklistUI();
+            }
+          }
+        }
       }
     });
 
@@ -804,7 +800,6 @@ class HorrorGame {
         this.hideBtn.classList.remove('hidden');
       }
       this.cupboardBtn?.classList.add('hidden');
-      this.collectBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
       this.openDoorBtn.classList.add('hidden');
       this.hudStance.textContent = 'HIDING';
@@ -1133,32 +1128,11 @@ class HorrorGame {
         this.playerPos.z,
         this.interiorFloorY
       );
-      const canCollectDollNow = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
-      const openArtNow =
-        this.world.getCollectibleArtifactInOpenDrawer(
-          this.playerPos.x,
-          this.playerPos.z,
-          this.interiorFloorY
-        ) ||
-        (canCollectDollNow
-          ? this.world.getCollectibleSmallDoll(
-              this.playerPos.x,
-              this.playerPos.z,
-              this.interiorFloorY
-            )
-          : null);
       if (this.drawerBtns) {
         if (!nearestRoomDoor && nearbyShelf) {
           this.drawerBtns.classList.remove('hidden');
         } else {
           this.drawerBtns.classList.add('hidden');
-        }
-      }
-      if (this.collectBtn) {
-        if (!nearestRoomDoor && openArtNow && this.hasDiscoveredManuscript3) {
-          this.collectBtn.classList.remove('hidden');
-        } else {
-          this.collectBtn.classList.add('hidden');
         }
       }
 
@@ -1215,7 +1189,9 @@ class HorrorGame {
             this.interiorFloorY
           );
           if (openArt && this.hasDiscoveredManuscript3) {
-            this.hudObjective.textContent = 'Press C to collect artifact';
+            this.hudObjective.textContent = openArt.isSmallDoll
+              ? 'Click on the doll to collect'
+              : 'Click on the artifact to collect';
           } else if (openMs) {
             this.hudObjective.textContent = 'Click on the manuscript to read';
           } else if (hideSpot) {
@@ -1268,14 +1244,12 @@ class HorrorGame {
       this.audio.updateBlockedRoomWeeping(false);
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
-      this.collectBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
     } else {
       this.interiorFloorY = 0.92;
       this.audio.updateBlockedRoomWeeping(false);
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
-      this.collectBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
     }
 
