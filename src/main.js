@@ -225,7 +225,7 @@ class HorrorGame {
       if (this.state !== STATE.ON_FOOT) return;
 
       // 1. Check front door when outside
-      if (!this.world.doorOpened) {
+      if (!this.world.doorOpened && !this.world.frontDoorLocked) {
         const cx = getRoadCenterX(GATE_Z);
         const nearFrontDoor =
           Math.abs(this.playerPos.z - MANSION_Z) < 3.4 &&
@@ -268,7 +268,7 @@ class HorrorGame {
     this.openDoorBtn.addEventListener('click', tryOpenDoor);
 
     this.controls.onInteract = () => {
-      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.state !== STATE.ON_FOOT || (!this.world.doorOpened && !this.world.frontDoorLocked)) return;
       const clockPos = this.world.getClockWorldPosition();
       if (clockPos && Math.hypot(this.playerPos.x - clockPos.x, this.playerPos.z - clockPos.z) < 3.4) {
         this.world.pushClockPendulum();
@@ -276,7 +276,7 @@ class HorrorGame {
     };
 
     this.controls.onToggleSwitch = () => {
-      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.state !== STATE.ON_FOOT || (!this.world.doorOpened && !this.world.frontDoorLocked)) return;
       if (this.interiorFloorY < 3.5) return;
       const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
       const lx = this.playerPos.x - mansionBaseX;
@@ -287,7 +287,7 @@ class HorrorGame {
     };
 
     this.controls.onRingBell = () => {
-      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.state !== STATE.ON_FOOT || (!this.world.doorOpened && !this.world.frontDoorLocked)) return;
       if (this.interiorFloorY >= 3.5) return;
       const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
       const lx = this.playerPos.x - mansionBaseX;
@@ -299,7 +299,7 @@ class HorrorGame {
     };
 
     this.controls.onToggleDrawer = (drawerIndex) => {
-      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.state !== STATE.ON_FOOT || (!this.world.doorOpened && !this.world.frontDoorLocked)) return;
       const shelf = this.world.getNearestDrawerShelf(
         this.playerPos.x,
         this.playerPos.z,
@@ -311,7 +311,13 @@ class HorrorGame {
     };
 
     this.controls.onToggleHide = () => {
-      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened || this.manuscriptOpen) return;
+      if (
+        this.state !== STATE.ON_FOOT ||
+        (!this.world.doorOpened && !this.world.frontDoorLocked) ||
+        this.manuscriptOpen
+      ) {
+        return;
+      }
       if (this.hideState) {
         if (this.hideState.phase === 'hiding') {
           const spot = this.hideState.spot;
@@ -496,7 +502,7 @@ class HorrorGame {
     }
 
     this.controls.onToggleCupboard = () => {
-      if (this.state !== STATE.ON_FOOT || !this.world.doorOpened) return;
+      if (this.state !== STATE.ON_FOOT || (!this.world.doorOpened && !this.world.frontDoorLocked)) return;
       if (this.interiorFloorY >= 3.5) return;
       const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
       const lx = this.playerPos.x - mansionBaseX;
@@ -1334,10 +1340,10 @@ class HorrorGame {
     }
 
     const nearDoor = onStairsCorridor && this.playerPos.x <= cx + MANSION_OFFSET_X + 9.5;
-    if (!this.world.doorOpened && nearDoor) {
+    if (!this.world.doorOpened && !this.world.frontDoorLocked && nearDoor) {
       this.openDoorBtn.classList.remove('hidden');
       this.hudObjective.textContent = 'Press Ctrl+B (or click Open Door) to open the front door';
-    } else if (!this.world.doorOpened) {
+    } else if (!this.world.doorOpened && !this.world.frontDoorLocked) {
       this.openDoorBtn.classList.add('hidden');
     }
 
