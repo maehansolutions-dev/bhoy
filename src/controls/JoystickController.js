@@ -33,6 +33,7 @@ export class JoystickController {
     this.onToggleHide = null;
     this.onPryDoor = null;
     this.onThrowArtifact = null;
+    this.onReadManuscript = null;
 
     this._bindEvents();
   }
@@ -75,8 +76,12 @@ export class JoystickController {
       if (e.code === 'KeyK' && !e.repeat && this.onPryDoor) {
         this.onPryDoor();
       }
-      if (e.code === 'KeyT' && !e.repeat && this.onThrowArtifact) {
+      if ((e.code === 'KeyT' || e.key?.toLowerCase() === 't') && !e.repeat && this.onThrowArtifact) {
+        e.preventDefault();
         this.onThrowArtifact();
+      }
+      if ((e.code === 'KeyR' || e.key?.toLowerCase() === 'r') && !e.repeat && this.onReadManuscript) {
+        this.onReadManuscript();
       }
     });
 

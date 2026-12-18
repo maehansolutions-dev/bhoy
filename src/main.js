@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { AudioManager } from './audio/AudioManager.js';
 import { JoystickController } from './controls/JoystickController.js';
 import {
@@ -91,15 +94,16 @@ class HorrorGame {
     this.hideBtn = document.getElementById('hide-btn');
     this.cupboardBtn = document.getElementById('cupboard-btn');
     this.pryBtn = document.getElementById('pry-btn');
+    this.readBtn = document.getElementById('read-btn');
     this.collectBtn = document.getElementById('collect-btn');
     this.throwBtn = document.getElementById('throw-btn');
     this.crowbarPryOverlay = document.getElementById('crowbar-pry-overlay');
-    this.climaxCutsceneOverlay = document.getElementById('climax-cutscene-overlay');
-    this.climaxCutsceneImg = document.getElementById('climax-cutscene-img');
     this.climaxFlashOverlay = document.getElementById('climax-flash-overlay');
     this.climaxThrowHud = document.getElementById('climax-throw-hud');
     this.climaxThrowCountEl = document.getElementById('climax-throw-count');
     this.climaxThrowTimerEl = document.getElementById('climax-throw-timer');
+    this.victoryScreen = document.getElementById('victory-screen');
+    this.victoryPlayAgainBtn = document.getElementById('victory-play-again-btn');
     this.hasCrowbar = false;
     this.isPryingDoor = false;
     this.climaxState = null;
@@ -124,7 +128,17 @@ class HorrorGame {
     this.renderer.toneMappingExposure = 1.05;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1400);
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.06, 1400);
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.42,
+      0.35,
+      1.0
+    );
+    this.composer.addPass(this.bloomPass);
 
     this.audio = new AudioManager();
     this.controls = new JoystickController(
@@ -180,6 +194,7 @@ class HorrorGame {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.composer?.setSize(window.innerWidth, window.innerHeight);
     });
 
     this.startRideBtn.addEventListener('click', async () => {
@@ -465,6 +480,35 @@ class HorrorGame {
       });
     }
 
+    this.controls.onReadManuscript = () => {
+      if (this.state !== STATE.ON_FOOT || (!this.world.doorOpened && !this.world.frontDoorLocked)) {
+        return;
+      }
+      if (this.manuscriptOpen) {
+        this._closeManuscript();
+        return;
+      }
+      if (this.hideState) return;
+      const ms = this.world.getNearestOpenManuscript(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (ms) {
+        const src = ms.src || ms.mesh?.userData?.manuscriptSrc;
+        const id = ms.id || ms.mesh?.userData?.manuscriptId || '';
+        if (src) {
+          this._openManuscript(src, id);
+        }
+      }
+    };
+    if (this.readBtn) {
+      this.readBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.controls.onReadManuscript?.();
+      });
+    }
+
     this.controls.onThrowArtifact = () => {
       if (!this.climaxState || this.climaxState.phase !== 'throw_artifacts') return;
       if (this.climaxState.thrownCount >= 6) return;
@@ -484,6 +528,11 @@ class HorrorGame {
         this.controls.onThrowArtifact?.();
       });
     }
+    if (this.victoryPlayAgainBtn) {
+      this.victoryPlayAgainBtn.addEventListener('click', () => {
+        window.location.reload();
+      });
+    }
     [this.drawerBtn0, this.drawerBtn1, this.drawerBtn2].forEach((btn, idx) => {
       btn?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -492,6 +541,10 @@ class HorrorGame {
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.climaxState?.phase === 'throw_artifacts') {
+        this.controls.onThrowArtifact?.();
+        return;
+      }
       if (
         this.state !== STATE.ON_FOOT ||
         (!this.world.doorOpened && !this.world.frontDoorLocked) ||
@@ -646,6 +699,12 @@ class HorrorGame {
 
   _enterOnFootPhase() {
     this.state = STATE.ON_FOOT;
+    this.canvas.classList.add('playing-locked');
+    try {
+      this.canvas.requestPointerLock?.();
+    } catch {
+      // Browser may require a user click to lock pointer
+    }
 
     // Park the Vespa at the corner where the village road branches left off the main road
     const gateCx = getRoadCenterX(GATE_Z);
@@ -915,6 +974,7 @@ class HorrorGame {
       }
       this.cupboardBtn?.classList.add('hidden');
       this.pryBtn?.classList.add('hidden');
+      this.readBtn?.classList.add('hidden');
       this.collectBtn?.classList.add('hidden');
       this.throwBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
@@ -943,13 +1003,13 @@ class HorrorGame {
         if (lz > 5.2) {
           const inAdjoining = lx < -7.2;
           const nearInnerDoor = this.world.isRoomOpen('upper_inner_right') && lz > 7.1 && lz < 8.9;
-          minX = inAdjoining || nearInnerDoor ? mansionBaseX - 11.7 : mansionBaseX - 6.8;
-          maxX = inAdjoining && !nearInnerDoor ? mansionBaseX - 7.6 : mansionBaseX - 1.6;
+          minX = inAdjoining || nearInnerDoor ? mansionBaseX - 11.6 : mansionBaseX - 6.75;
+          maxX = inAdjoining && !nearInnerDoor ? mansionBaseX - 7.75 : mansionBaseX - 1.75;
         } else {
           const inWing = Math.abs(lz) >= 3.3;
           const onSplitLanding = Math.abs(lz) < 3.3 && lx >= -16.25;
-          minX = mansionBaseX - 18.4;
-          maxX = inWing ? mansionBaseX + 1.6 : onSplitLanding ? mansionBaseX - 14.35 : mansionBaseX - 16.25;
+          minX = mansionBaseX - 18.3;
+          maxX = inWing ? mansionBaseX + 1.55 : onSplitLanding ? mansionBaseX - 14.4 : mansionBaseX - 16.25;
         }
       } else if (this.interiorFloorY >= 3.5) {
         // On central split staircase — prevent stepping off split arms (|lz|>1.35) into mid-air
@@ -995,23 +1055,23 @@ class HorrorGame {
       const lx = this.playerPos.x - mansionBaseX;
       const lz = this.playerPos.z - MANSION_Z;
       if (this.interiorFloorY >= 4.45) {
-        let minZ = MANSION_Z - 5.0;
+        let minZ = MANSION_Z - 4.85;
         const nearUpperDoor =
           (this.world.isRoomOpen('upper_1_-4.2') && lx > -5.1 && lx < -3.3) ||
           (this.world.isRoomOpen('upper_1_-10.4') && lx > -11.3 && lx < -9.5);
         const inUpperRoom = this.playerPos.z > MANSION_Z + 5.2;
-        let maxZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 10.0 : MANSION_Z + 5.0;
+        let maxZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 9.9 : MANSION_Z + 4.85;
         if (lx > -16.05) {
           if (lx <= -14.35 && Math.abs(lz) < 3.65) {
-            minZ = MANSION_Z - 3.65;
-            maxZ = MANSION_Z + 3.65;
+            minZ = MANSION_Z - 3.55;
+            maxZ = MANSION_Z + 3.55;
           } else if (this.playerPos.z >= MANSION_Z) {
-            minZ = MANSION_Z + 3.65;
+            minZ = MANSION_Z + 3.85;
             if (inUpperRoom && !nearUpperDoor) {
-              minZ = MANSION_Z + 5.65;
+              minZ = MANSION_Z + 5.85;
             }
           } else {
-            maxZ = MANSION_Z - 3.65;
+            maxZ = MANSION_Z - 3.85;
           }
         }
         this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
@@ -1115,10 +1175,12 @@ class HorrorGame {
         this.world.setWeepingFigurePose(smoothP, 0);
 
         const fg = this.world.weepingFigureGroup;
-        const targetYaw = Math.atan2(-(blx - fg.position.x), -(blz - fg.position.z));
-        let diff = ((targetYaw - fg.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI;
-        if (diff < -Math.PI) diff += Math.PI * 2;
-        fg.rotation.y += diff * Math.min(1, dt * 3.2);
+        if (smoothP >= 0.3) {
+          const targetYaw = Math.atan2(-(blx - fg.position.x), -(blz - fg.position.z));
+          let diff = ((targetYaw - fg.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI;
+          if (diff < -Math.PI) diff += Math.PI * 2;
+          fg.rotation.y += diff * Math.min(1, dt * 4.2);
+        }
 
         if (p >= 1) {
           this.chasePhase = 'chasing';
@@ -1326,16 +1388,20 @@ class HorrorGame {
               ? 'Press C to collect the doll'
               : 'Press C to collect the artifact';
             this.collectBtn?.classList.remove('hidden');
+            this.readBtn?.classList.add('hidden');
           } else if (openMs) {
             this.collectBtn?.classList.add('hidden');
-            this.hudObjective.textContent = 'Click on the manuscript to read';
+            this.readBtn?.classList.remove('hidden');
+            this.hudObjective.textContent = 'Press R or click on the manuscript to read';
           } else if (nearBlockedEscapeDoor) {
             this.collectBtn?.classList.add('hidden');
+            this.readBtn?.classList.add('hidden');
             this.hudObjective.textContent = this.hasCrowbar
               ? 'Press K to pry open the door with the crowbar'
               : 'Locked from inside — find the crowbar on the opposite upper corridor';
           } else if (hideSpot) {
             this.collectBtn?.classList.add('hidden');
+            this.readBtn?.classList.add('hidden');
             this.hudObjective.textContent =
               hideSpot.type === 'almirah'
                 ? 'Press H to hide inside the almirah'
@@ -1386,6 +1452,7 @@ class HorrorGame {
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
       this.pryBtn?.classList.add('hidden');
+      this.readBtn?.classList.add('hidden');
       this.collectBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
     } else {
@@ -1394,6 +1461,7 @@ class HorrorGame {
       this.hideBtn?.classList.add('hidden');
       this.cupboardBtn?.classList.add('hidden');
       this.pryBtn?.classList.add('hidden');
+      this.readBtn?.classList.add('hidden');
       this.collectBtn?.classList.add('hidden');
       this.drawerBtns?.classList.add('hidden');
       if (this.dollDeliveredToPuja && !this.climaxState) {
@@ -1431,18 +1499,26 @@ class HorrorGame {
     this.openDoorBtn?.classList.add('hidden');
     this.drawerBtns?.classList.add('hidden');
     this.puppetChasing = true;
+    this.world.weepingIsStanding = true;
+    this.world.setWeepingFigurePose?.(1, 0);
     const fg = this.world.weepingFigureGroup;
     if (fg) {
       fg.visible = true;
       fg.position.set(5.8, 0.92, 0);
       fg.scale.setScalar(1.0);
     }
+    const redLight = new THREE.PointLight(0xff2200, 2.5, 28, 1.4);
+    redLight.position.set(mansionBaseX + 11.2, 2.5, MANSION_Z);
+    this.scene.add(redLight);
     this.climaxState = {
       phase: 'outside_follow',
       timer: 0,
       throwRemaining: 10.0,
       thrownCount: 0,
       projectiles: [],
+      flames: [],
+      fireLight: null,
+      redLight,
     };
     this.hudObjective.textContent = 'Run outside — something is following you!';
   }
@@ -1450,10 +1526,10 @@ class HorrorGame {
   _spawnThrownArtifactProjectile(mansionBaseX) {
     const fg = this.world.weepingFigureGroup;
     const target = fg
-      ? fg.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 4.2, 0))
-      : new THREE.Vector3(mansionBaseX + 10.5, 5.2, MANSION_Z);
+      ? fg.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 4.5, 0))
+      : new THREE.Vector3(mansionBaseX + 11.2, 4.8, MANSION_Z);
     const orb = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.24, 0),
+      new THREE.OctahedronGeometry(0.26, 0),
       new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
     );
     orb.position.copy(this.camera.position).add(new THREE.Vector3(-0.3, -0.2, 0));
@@ -1467,6 +1543,163 @@ class HorrorGame {
     this.audio.playCupboardThud();
   }
 
+  _createRadialParticleTexture(stops) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    for (const [offset, color] of stops) {
+      grad.addColorStop(offset, color);
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  _spawnClimaxFireEffect(mansionBaseX) {
+    const cs = this.climaxState;
+    if (!cs) return;
+    const fireLight = new THREE.PointLight(0xff7b24, 16, 48, 1.15);
+    fireLight.position.set(mansionBaseX + 12.2, 4.2, MANSION_Z);
+    this.scene.add(fireLight);
+    cs.fireLight = fireLight;
+
+    const flameTex = this._createRadialParticleTexture([
+      [0.0, 'rgba(255, 250, 215, 1.0)'],
+      [0.25, 'rgba(255, 165, 45, 0.92)'],
+      [0.58, 'rgba(220, 48, 8, 0.48)'],
+      [1.0, 'rgba(0, 0, 0, 0.0)'],
+    ]);
+    const emberTex = this._createRadialParticleTexture([
+      [0.0, 'rgba(255, 248, 200, 1.0)'],
+      [0.35, 'rgba(255, 140, 25, 0.85)'],
+      [1.0, 'rgba(0, 0, 0, 0.0)'],
+    ]);
+    const smokeTex = this._createRadialParticleTexture([
+      [0.0, 'rgba(38, 36, 40, 0.55)'],
+      [0.5, 'rgba(28, 26, 30, 0.25)'],
+      [1.0, 'rgba(0, 0, 0, 0.0)'],
+    ]);
+
+    const resetParticle = (p, randomAge = false) => {
+      p.age = randomAge ? Math.random() * p.life : 0;
+      if (p.kind === 'flame') {
+        // Wrap around shoulders, sides, and back so the puppet's front face/saree stay readable
+        const sideAngle = (Math.random() - 0.5) * Math.PI * 1.45 + Math.PI; // biased behind/sides (-X..±Z)
+        const rad = 0.85 + Math.random() * 1.55;
+        p.x = mansionBaseX + 11.2 + Math.cos(sideAngle) * rad * 0.75;
+        p.z = MANSION_Z + Math.sin(sideAngle) * rad;
+        p.y = 0.6 + Math.random() * 4.2;
+        p.vx = (Math.random() - 0.5) * 0.45;
+        p.vz = (Math.random() - 0.5) * 0.45;
+        p.vy = 2.4 + Math.random() * 2.2;
+        p.baseScale = 1.8 + Math.random() * 1.7;
+      } else if (p.kind === 'ember') {
+        p.x = mansionBaseX + 11.2 + (Math.random() - 0.5) * 3.4;
+        p.z = MANSION_Z + (Math.random() - 0.5) * 3.6;
+        p.y = 0.8 + Math.random() * 3.5;
+        p.vx = 0.35 + (Math.random() - 0.3) * 0.9;
+        p.vz = (Math.random() - 0.5) * 1.0;
+        p.vy = 4.6 + Math.random() * 3.4;
+        p.baseScale = 0.16 + Math.random() * 0.14;
+      } else {
+        p.x = mansionBaseX + 11.2 + (Math.random() - 0.5) * 2.8;
+        p.z = MANSION_Z + (Math.random() - 0.5) * 2.8;
+        p.y = 4.8 + Math.random() * 2.0;
+        p.vx = 0.25 + (Math.random() - 0.4) * 0.6;
+        p.vz = (Math.random() - 0.5) * 0.6;
+        p.vy = 1.5 + Math.random() * 1.1;
+        p.baseScale = 2.8 + Math.random() * 1.8;
+      }
+    };
+
+    // 1. Soft additive flame billboards
+    for (let i = 0; i < 34; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: flameTex,
+        color: new THREE.Color(1.45, 0.82, 0.36), // >1.0 HDR values trigger selective bloom
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      this.scene.add(sprite);
+      const p = {
+        mesh: sprite,
+        kind: 'flame',
+        life: 0.65 + Math.random() * 0.55,
+        rotSpeed: (Math.random() - 0.5) * 2.0,
+        maxOpacity: 0.52 + Math.random() * 0.25,
+      };
+      resetParticle(p, true);
+      cs.flames.push(p);
+    }
+
+    // 2. Fast-rising wind-drifted embers/sparks
+    for (let i = 0; i < 28; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: emberTex,
+        color: new THREE.Color(1.8, 1.0, 0.4),
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      this.scene.add(sprite);
+      const p = {
+        mesh: sprite,
+        kind: 'ember',
+        life: 1.1 + Math.random() * 0.9,
+        rotSpeed: 0,
+        maxOpacity: 0.95,
+      };
+      resetParticle(p, true);
+      cs.flames.push(p);
+    }
+
+    // 3. Low-opacity dark charcoal smoke above the flames
+    for (let i = 0; i < 14; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: smokeTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.NormalBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      this.scene.add(sprite);
+      const p = {
+        mesh: sprite,
+        kind: 'smoke',
+        life: 1.8 + Math.random() * 1.1,
+        rotSpeed: (Math.random() - 0.5) * 0.6,
+        maxOpacity: 0.3,
+      };
+      resetParticle(p, true);
+      cs.flames.push(p);
+    }
+    cs.resetParticle = resetParticle;
+  }
+
+  _clearClimaxEffects() {
+    const cs = this.climaxState;
+    if (!cs) return;
+    for (const p of cs.projectiles) this.scene.remove(p.mesh);
+    for (const f of cs.flames) this.scene.remove(f.mesh);
+    if (cs.fireLight) this.scene.remove(cs.fireLight);
+    if (cs.redLight) this.scene.remove(cs.redLight);
+    cs.projectiles = [];
+    cs.flames = [];
+    cs.fireLight = null;
+    cs.redLight = null;
+  }
+
   _triggerClimaxFlashAndBurn() {
     if (!this.climaxState) return;
     this.climaxState.phase = 'flash_scream';
@@ -1478,6 +1711,8 @@ class HorrorGame {
     }
     this.audio.playScream();
     this.audio.updateDollWalk(false);
+    const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
+    this._spawnClimaxFireEffect(mansionBaseX);
   }
 
   _updateClimax(dt, mansionBaseX) {
@@ -1499,48 +1734,83 @@ class HorrorGame {
       }
     }
 
+    // Animate 3D billboarded fire, embers, and dark smoke
+    if (cs.flames.length > 0) {
+      const now = performance.now() * 0.008;
+      for (const f of cs.flames) {
+        f.age += dt;
+        if (f.age >= f.life && cs.resetParticle) {
+          cs.resetParticle(f, false);
+        }
+        const t = Math.min(1, f.age / f.life);
+        const fade = Math.sin(t * Math.PI); // Smooth 0 -> 1 -> 0 alpha
+        f.x += f.vx * dt;
+        f.z += f.vz * dt;
+        f.y += f.vy * dt;
+        if (f.kind === 'ember') {
+          f.x += Math.sin(now + f.y) * 0.6 * dt;
+        }
+        f.mesh.position.set(f.x, f.y, f.z);
+        f.mesh.material.opacity = f.maxOpacity * fade;
+        f.mesh.material.rotation += f.rotSpeed * dt;
+        const scale =
+          f.kind === 'smoke'
+            ? f.baseScale * (0.75 + t * 0.95)
+            : f.kind === 'flame'
+              ? f.baseScale * (0.7 + Math.sin(t * Math.PI) * 0.5)
+              : f.baseScale * (1.0 - t * 0.45);
+        f.mesh.scale.set(scale, f.kind === 'flame' ? scale * 1.45 : scale, 1);
+      }
+      if (cs.fireLight) {
+        cs.fireLight.intensity = 15 + Math.sin(now * 2.6) * 4.5 + Math.cos(now * 5.8) * 2.2;
+      }
+    }
+
     const fg = this.world.weepingFigureGroup;
     if (cs.phase === 'outside_follow') {
       if (fg) {
-        fg.position.x = Math.min(10.5, fg.position.x + 2.4 * dt);
-        fg.position.y = 0.92;
+        fg.position.x = Math.min(11.2, fg.position.x + 2.6 * dt);
+        fg.position.y = Math.max(0.15, fg.position.y - 0.35 * dt);
         fg.position.z += (0 - fg.position.z) * Math.min(1, dt * 4);
-        fg.rotation.y = Math.PI / 2;
+        fg.rotation.y = -Math.PI / 2;
+        this.world.setWeepingFigurePose?.(1, Math.sin(cs.timer * 7) * 0.5);
       }
       this.audio.updateDollWalk(true, 1.0);
-      this.playerPos.x = Math.max(mansionBaseX + 18.0, this.playerPos.x);
+      this.playerPos.x = Math.max(mansionBaseX + 19.5, this.playerPos.x);
       this.camera.position.set(this.playerPos.x, 1.65, this.playerPos.z);
-      this.camera.lookAt(mansionBaseX + 10.5, 2.2, MANSION_Z);
-      if ((fg && fg.position.x >= 10.4) || cs.timer >= 2.2) {
+      this.camera.lookAt(mansionBaseX + 11.2, 2.0, MANSION_Z);
+      if ((fg && fg.position.x >= 11.1) || cs.timer >= 2.2) {
         cs.phase = 'growth_cutscene';
         cs.timer = 0;
         this.audio.updateDollWalk(false);
-        if (this.climaxCutsceneImg && this.climaxCutsceneOverlay) {
-          this.climaxCutsceneImg.src = '/assets/climax_giant_puppet.jpg';
-          this.climaxCutsceneImg.className = 'climax-cutscene-img climax-grow-anim';
-          this.climaxCutsceneOverlay.classList.remove('hidden');
-        }
+        this.hudObjective.textContent = 'She is growing...';
       }
       return;
     }
 
     if (cs.phase === 'growth_cutscene') {
-      const p = Math.min(1, cs.timer / 3.6);
+      const p = Math.min(1, cs.timer / 3.8);
+      const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       if (fg) {
-        fg.scale.setScalar(1.0 + p * 3.4);
-        fg.position.set(10.5, 0.92, 0);
-        fg.rotation.y = Math.PI / 2;
+        fg.scale.setScalar(1.0 + eased * 3.6);
+        fg.position.set(11.2, 0.15, 0);
+        fg.rotation.y = -Math.PI / 2;
+        this.world.setWeepingFigurePose?.(1, Math.sin(cs.timer * 5) * 0.25);
       }
-      const levY = 1.65 + p * 4.8;
-      this.camera.position.set(mansionBaseX + 19.5, levY, MANSION_Z);
-      this.camera.lookAt(mansionBaseX + 10.5, 4.2, MANSION_Z);
-      if (cs.timer >= 3.6) {
-        this.climaxCutsceneOverlay?.classList.add('hidden');
+      if (cs.redLight) {
+        cs.redLight.intensity = 2.5 + eased * 8.0;
+        cs.redLight.position.y = 2.5 + eased * 4.0;
+      }
+      const levY = 1.65 + eased * 5.15;
+      this.camera.position.set(mansionBaseX + 20.5, levY, MANSION_Z);
+      this.camera.lookAt(mansionBaseX + 11.2, 2.0 + eased * 3.2, MANSION_Z);
+      if (cs.timer >= 3.8) {
         cs.phase = 'throw_artifacts';
         cs.timer = 0;
         cs.throwRemaining = 10.0;
         this.climaxThrowHud?.classList.remove('hidden');
         this.throwBtn?.classList.remove('hidden');
+        this.hudObjective.textContent = 'Press [T] or click to throw all 6 artifacts!';
         if (this.climaxThrowCountEl) {
           this.climaxThrowCountEl.textContent = `${cs.thrownCount} / 6 Thrown`;
         }
@@ -1554,14 +1824,15 @@ class HorrorGame {
         this.climaxThrowTimerEl.textContent = `${cs.throwRemaining.toFixed(1)}s`;
       }
       this.camera.position.set(
-        mansionBaseX + 19.5,
-        6.45 + Math.sin(performance.now() * 0.003) * 0.14,
+        mansionBaseX + 20.5,
+        6.8 + Math.sin(performance.now() * 0.003) * 0.14,
         MANSION_Z
       );
-      this.camera.lookAt(mansionBaseX + 10.5, 4.6, MANSION_Z);
+      this.camera.lookAt(mansionBaseX + 11.2, 5.2, MANSION_Z);
       if (cs.throwRemaining <= 0 && cs.thrownCount < 6) {
         this.climaxThrowHud?.classList.add('hidden');
         this.throwBtn?.classList.add('hidden');
+        this._clearClimaxEffects();
         this.climaxState = null;
         this._triggerPuppetCatchSequence();
       }
@@ -1569,23 +1840,28 @@ class HorrorGame {
     }
 
     if (cs.phase === 'flash_scream') {
-      if (cs.timer >= 0.9) {
+      if (cs.timer >= 0.85) {
         this.climaxFlashOverlay?.classList.add('hidden');
         cs.phase = 'burn_cutscene';
         cs.timer = 0;
-        if (this.climaxCutsceneImg && this.climaxCutsceneOverlay) {
-          this.climaxCutsceneImg.src = '/assets/climax_puppet_burning.jpg';
-          this.climaxCutsceneImg.className = 'climax-cutscene-img climax-burn-anim';
-          this.climaxCutsceneOverlay.classList.remove('hidden');
-        }
+        this.hudObjective.textContent = 'The giant puppet is burning in flames!';
       }
       return;
     }
 
     if (cs.phase === 'burn_cutscene') {
-      if (cs.timer >= 3.6) {
-        this.climaxCutsceneOverlay?.classList.add('hidden');
+      const p = Math.min(1, cs.timer / 3.8);
+      if (fg) {
+        const shake = Math.sin(cs.timer * 32) * 0.12 * (1 - p * 0.5);
+        fg.position.set(11.2 + shake, 0.15 - p * 0.6, shake * 0.6);
+        const collapseScale = p > 0.65 ? Math.max(0.2, 4.6 * (1 - (p - 0.65) / 0.35)) : 4.6;
+        fg.scale.setScalar(collapseScale);
+      }
+      this.camera.position.set(mansionBaseX + 21.0, 6.8 - p * 2.2, MANSION_Z);
+      this.camera.lookAt(mansionBaseX + 11.2, 4.8 - p * 2.0, MANSION_Z);
+      if (cs.timer >= 3.8) {
         if (fg) fg.visible = false;
+        this._clearClimaxEffects();
         cs.phase = 'shutter_close';
         cs.timer = 0;
         this.blinkOverlay?.classList.add('closing', 'closed');
@@ -1596,6 +1872,14 @@ class HorrorGame {
 
     if (cs.phase === 'shutter_close') {
       this.audio.updateDollWalk(false);
+      if (cs.timer >= 1.6) {
+        cs.phase = 'victory';
+        this.hud?.classList.add('hidden');
+        this.victoryScreen?.classList.remove('hidden');
+        if (document.pointerLockElement) {
+          document.exitPointerLock?.();
+        }
+      }
     }
   }
 
@@ -1727,14 +2011,62 @@ class HorrorGame {
     const distToPlayer = Math.hypot(playerLx - fg.position.x, playerLz - fg.position.z);
     this.audio.updateDollWalk(true, distToPlayer, playerSlowed);
 
-    if (!this.hideState && distToPlayer < 1.25 && Math.abs(this.interiorFloorY - fg.position.y) < 1.2) {
+    const playerOnUpperWing =
+      this.interiorFloorY >= 4.45 && playerLx > -14.35 && Math.abs(playerLz) >= 3.5;
+    const puppetInStairwell =
+      fg.position.y < 4.45 && fg.position.x > -14.35 && Math.abs(fg.position.z) < 3.55;
+    const blockedByRailing = playerOnUpperWing && puppetInStairwell;
+
+    const blockedByDoor = this._isBlockedByClosedDoor(
+      fg.position.x,
+      fg.position.z,
+      fg.position.y,
+      playerLx,
+      playerLz,
+      this.interiorFloorY
+    );
+
+    if (
+      !this.hideState &&
+      !blockedByRailing &&
+      !blockedByDoor &&
+      distToPlayer < 1.15 &&
+      Math.abs(this.interiorFloorY - fg.position.y) < 0.65
+    ) {
       this._triggerPuppetCatchSequence();
     }
+  }
+
+  _isBlockedByClosedDoor(ax, az, ay, bx, bz, by) {
+    if (Math.abs(ay - by) > 1.5) return false;
+    for (const d of this.world.interactiveDoors || []) {
+      if (d.opened && d.animProgress >= 0.45) continue;
+      if (Math.abs((d.localY ?? 0.92) - by) > 1.5) continue;
+      if (d.id === 'upper_inner_right') {
+        if ((ax - d.localX) * (bx - d.localX) < 0 && Math.max(az, bz) > 5.4) {
+          return true;
+        }
+      } else {
+        const midX = (ax + bx) * 0.5;
+        if ((az - d.localZ) * (bz - d.localZ) < 0 && Math.abs(midX - d.localX) < 1.8) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   _triggerPuppetCatchSequence() {
     if (this.chasePhase === 'caught' || this.chasePhase === 'dead') return;
     this.chasePhase = 'caught';
+    this.canvas.classList.remove('playing-locked');
+    this.drawerBtns?.classList.add('hidden');
+    this.hideBtn?.classList.add('hidden');
+    this.cupboardBtn?.classList.add('hidden');
+    this.pryBtn?.classList.add('hidden');
+    this.collectBtn?.classList.add('hidden');
+    this.openDoorBtn?.classList.add('hidden');
+    this.throwBtn?.classList.add('hidden');
     this.deathSpot = {
       x: this.playerPos.x,
       z: this.playerPos.z,
@@ -1774,13 +2106,14 @@ class HorrorGame {
     toCam.normalize();
 
     const targetCamPos = new THREE.Vector3(
-      faceWorldPos.x + toCam.x * 0.85,
-      faceWorldPos.y + 1.18,
-      faceWorldPos.z + toCam.z * 0.85
+      faceWorldPos.x + toCam.x * 0.72,
+      faceWorldPos.y + 0.78,
+      faceWorldPos.z + toCam.z * 0.72
     );
     const lookVec = faceWorldPos.clone().sub(targetCamPos).normalize();
     const targetYaw = Math.atan2(-lookVec.x, -lookVec.z);
-    const targetPitch = Math.asin(Math.max(-1.1, Math.min(0.9, lookVec.y)));
+    const targetPitch = Math.max(-0.55, Math.min(0.35, Math.asin(Math.max(-0.99, Math.min(0.99, lookVec.y)))));
+    this.camera.up.set(0, 1, 0);
 
     // Start with flashlight off/dim, then snap & focus torch onto her face once lifted
     this.world.setFlashlightEnabled(false);
@@ -1839,30 +2172,26 @@ class HorrorGame {
       this.world.setFlashlightEnabled(true);
     }
 
-    // 3. After holding torch focus on her face, trigger the 5-second eye-blink shutter effect (2.4s)
+    // 3. After holding torch focus on her face, close eyelids cleanly without reopening until death screen
     if (!ca.blinkStarted && ca.timer >= 2.4) {
       ca.blinkStarted = true;
-      if (this.blinkOverlay) {
-        this.blinkOverlay.classList.add('closing', 'closed');
-        setTimeout(() => {
-          this.blinkOverlay?.classList.remove('closing', 'closed');
-        }, 3100);
-      }
+      this.blinkOverlay?.classList.add('closing', 'closed');
     }
 
-    // 4. Dark screen + white swish + sounds/kill.mpeg (7.4s)
-    if (!ca.swishStarted && ca.timer >= 7.4) {
+    // 4. Dark screen + white swish + sounds/kill.mpeg (5.2s)
+    if (!ca.swishStarted && ca.timer >= 5.2) {
       ca.swishStarted = true;
       this.killSwishOverlay?.classList.remove('hidden');
       this.audio.playKillSound();
     }
 
-    // 5. User is dead (8.7s)
-    if (!ca.deadShown && ca.timer >= 8.7) {
+    // 5. User is dead (6.5s)
+    if (!ca.deadShown && ca.timer >= 6.5) {
       ca.deadShown = true;
       this.chasePhase = 'dead';
       this.killSwishOverlay?.classList.add('hidden');
       this.deathScreen?.classList.remove('hidden');
+      this.blinkOverlay?.classList.remove('closing', 'closed');
     }
   }
 
@@ -1966,7 +2295,11 @@ class HorrorGame {
         }
       }
 
-      this.renderer.render(this.scene, this.camera);
+      if (this.climaxState?.phase === 'flash_scream' || this.climaxState?.phase === 'burn_cutscene') {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
     } catch (err) {
       console.error('Loop error:', err);
       if (this.hudObjective) {

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>à¦­à§Ÿ â€” Detective Sneha</title>
+    <title>ভয় &mdash; Detective Sneha</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -15,14 +15,14 @@
       <div id="rotate-overlay" aria-live="polite">
         <div class="rotate-phone-icon"></div>
         <h2>ROTATE YOUR PHONE</h2>
-        <p>à¦­à§Ÿ is played in landscape.</p>
+        <p>ভয় is played in landscape.</p>
       </div>
 
       <!-- Loading Overlay -->
       <div id="loading-overlay" class="overlay active">
         <div class="loading-card">
           <div class="spinner"></div>
-          <h2>à¦­à§Ÿ</h2>
+          <h2>ভয়</h2>
           <p id="loading-status">Loading night forest, Vespa &amp; mansion assets...</p>
           <div class="progress-bar">
             <div id="loading-bar-fill"></div>
@@ -45,7 +45,7 @@
           <div class="phone-call-panel">
             <div class="call-header">
               <span class="pulse-dot"></span>
-              <span class="call-status">INCOMING CALL â€” UNKNOWN NUMBER</span>
+              <span class="call-status">INCOMING CALL &mdash; UNKNOWN NUMBER</span>
             </div>
             <div class="call-location">Signal Tower: Mirzapur, Murshidabad, West Bengal</div>
             <div class="dialogue-box" id="intro-dialogue">
@@ -53,7 +53,7 @@
                 <em>"Detective Sneha... You think you've solved tough cases. Tonight, we'll see what you're really made of."</em>
               </p>
               <p class="caller-line">
-                <em>"Plot No 6, Mirzapur. The old mansion at the end of the forest road. Come aloneâ€”if you dare."</em>
+                <em>"Plot No 6, Mirzapur. The old mansion at the end of the forest road. Come alone&mdash;if you dare."</em>
               </p>
               <p class="sneha-line">
                 <strong>Sneha:</strong> "Anonymous threats don't scare me. Let's see what's hiding at Plot No 6."
@@ -90,11 +90,6 @@
         <img src="/assets/crowbar_pry_scene.jpg" alt="Prying door with crowbar" class="crowbar-pry-img" />
       </div>
 
-      <!-- Climax Cutscene Overlay (Giant Puppet Growth / Burning in Flames) -->
-      <div id="climax-cutscene-overlay" class="climax-cutscene-overlay hidden" aria-hidden="true">
-        <img id="climax-cutscene-img" src="" alt="Climax Cutscene" class="climax-cutscene-img" />
-      </div>
-
       <!-- Climax Flash of Light Overlay -->
       <div id="climax-flash-overlay" class="climax-flash-overlay hidden" aria-hidden="true"></div>
 
@@ -122,11 +117,20 @@
         </div>
       </div>
 
+      <!-- Victory / Escape Screen -->
+      <div id="victory-screen" class="victory-screen hidden">
+        <h2 class="victory-title">CURSE BROKEN</h2>
+        <p class="victory-sub">You banished the haunted puppet and escaped Plot No 6 alive.</p>
+        <div class="death-actions">
+          <button id="victory-play-again-btn" class="primary-btn">Play Again</button>
+        </div>
+      </div>
+
       <!-- Readable Manuscript Overlay -->
       <div id="manuscript-overlay" class="manuscript-overlay hidden" title="Click to minimize">
         <div class="manuscript-card">
           <img id="manuscript-img" src="" alt="Manuscript" class="manuscript-img" />
-          <div class="manuscript-close-hint">Click anywhere on the manuscript to minimize</div>
+          <div class="manuscript-close-hint">Click anywhere or press R to minimize</div>
         </div>
       </div>
 
@@ -214,6 +218,7 @@
             <button id="drawer-btn-2" class="action-btn drawer-btn" type="button">DRAWER 3</button>
           </div>
           <button id="throw-btn" class="action-btn prompt-highlight hidden">THROW [T]</button>
+          <button id="read-btn" class="action-btn prompt-highlight hidden">READ [R]</button>
           <button id="collect-btn" class="action-btn prompt-highlight hidden">COLLECT [C]</button>
           <button id="pry-btn" class="action-btn prompt-highlight hidden">PRY OPEN [K]</button>
           <button id="hide-btn" class="action-btn prompt-highlight hidden">HIDE [H]</button>

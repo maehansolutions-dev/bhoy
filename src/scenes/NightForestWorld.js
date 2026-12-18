@@ -1916,10 +1916,10 @@ export class NightForestWorld {
     hall.add(blockedArmchair);
 
     const weepingFig = this._createWeepingFigure();
-    weepingFig.position.set(-7.85, topY, 9.85);
+    weepingFig.position.set(-8.2, topY, 9.45);
     weepingFig.rotation.y = -Math.PI * 0.75;
     this.weepingFigureGroup = weepingFig;
-    this.weepingFigureLocalPos = new THREE.Vector3(-7.85, topY, 9.85);
+    this.weepingFigureLocalPos = new THREE.Vector3(-8.2, topY, 9.45);
     hall.add(weepingFig);
 
     // Single Hanging Brass & Glass Pendant Light in the inner upper room (matches kitchen pendant design)
@@ -4476,7 +4476,7 @@ export class NightForestWorld {
     const lx = worldX - this.buildingGroup.position.x;
     const lz = worldZ - this.buildingGroup.position.z;
     let best = null;
-    let bestDist = 2.6;
+    let bestDist = 1.95;
     for (const s of this.shelfInstances) {
       if (Math.abs(s.localY - floorY) > 1.5) continue;
       const dist = Math.hypot(lx - s.localX, lz - s.localZ);
@@ -4696,7 +4696,7 @@ export class NightForestWorld {
     const lx = worldX - this.buildingGroup.position.x;
     const lz = worldZ - this.buildingGroup.position.z;
     let best = null;
-    let bestDist = 2.6;
+    let bestDist = 1.95;
 
     for (const h of this.hideSpots) {
       if (Math.abs(h.localY - floorY) > 1.5) continue;
@@ -5113,22 +5113,24 @@ export class NightForestWorld {
     const p = Math.max(0, Math.min(1, standProgress));
     this.weepingIsStanding = p > 0.01;
 
-    if (p < 0.45) {
-      const subP = p / 0.45;
+    if (p < 0.25) {
+      const subP = p / 0.25;
+      const ease = subP * subP * (3 - 2 * subP);
       rig.seatedRigGroup.visible = true;
       rig.standingDemonGroup.visible = false;
-      rig.torsoGroup.position.y = 0.24 + subP * 0.22;
-      rig.torsoGroup.rotation.x = -0.46 * (1 - subP);
-      rig.headPivot.rotation.x = -0.62 * (1 - subP);
+      rig.torsoGroup.position.y = 0.24 + ease * 0.05;
+      rig.torsoGroup.rotation.x = -0.28 * (1 - ease);
+      rig.headPivot.rotation.x = -0.45 * (1 - ease);
       for (const { pivot, side } of rig.armPivots) {
-        pivot.rotation.x = -0.95 * (1 - subP) + -0.35 * subP;
-        pivot.rotation.z = side * (-0.28 * (1 - subP) + 0.25 * subP);
+        pivot.rotation.x = 0.42 * (1 - ease) + 0.1 * ease;
+        pivot.rotation.z = side * (0.14 * (1 - ease) + 0.08 * ease);
       }
     } else {
-      const standP = Math.min(1, (p - 0.45) / 0.55);
+      const standP = Math.min(1, (p - 0.25) / 0.75);
+      const standEase = standP * standP * (3 - 2 * standP);
       rig.seatedRigGroup.visible = false;
       rig.standingDemonGroup.visible = true;
-      rig.standingDemonGroup.scale.y = 0.72 + standP * 0.28;
+      rig.standingDemonGroup.scale.y = 0.72 + standEase * 0.28;
 
       if (p >= 0.95) {
         // Eerie one-foot-at-a-time lurching stride synced with doll_walk.mpeg
@@ -5147,10 +5149,10 @@ export class NightForestWorld {
     this.frontDoorLocked = false;
     if (!this.weepingFigureGroup) return;
     const topY = 0.92 + 3.74;
-    this.weepingFigureGroup.position.set(-7.85, topY, 9.85);
+    this.weepingFigureGroup.position.set(-8.2, topY, 9.45);
     this.weepingFigureGroup.rotation.set(0, -Math.PI * 0.75, 0);
     if (this.weepingFigureLocalPos) {
-      this.weepingFigureLocalPos.set(-7.85, topY, 9.85);
+      this.weepingFigureLocalPos.set(-8.2, topY, 9.45);
     }
     this.weepingIsStanding = false;
     if (this.weepingRig?.standingDemonGroup) {
@@ -5163,10 +5165,10 @@ export class NightForestWorld {
   respawnPuppetInBlockedRoom() {
     if (!this.weepingFigureGroup) return;
     const topY = 0.92 + 3.74;
-    this.weepingFigureGroup.position.set(-7.85, topY, 9.85);
+    this.weepingFigureGroup.position.set(-8.2, topY, 9.45);
     this.weepingFigureGroup.rotation.set(0, -Math.PI * 0.75, 0);
     if (this.weepingFigureLocalPos) {
-      this.weepingFigureLocalPos.set(-7.85, topY, 9.85);
+      this.weepingFigureLocalPos.set(-8.2, topY, 9.45);
     }
     if (this.weepingRig?.standingDemonGroup) {
       this.weepingRig.standingDemonGroup.rotation.set(0, 0, 0);
@@ -5420,7 +5422,7 @@ export class NightForestWorld {
     const lz = worldZ - this.buildingGroup.position.z;
 
     let best = null;
-    let bestDist = 2.6;
+    let bestDist = 1.95;
     for (const d of this.interactiveDoors) {
       if (d.opened || d.opening) continue;
       if (Math.abs((d.localY ?? 0.92) - floorY) > 1.5) continue;
