@@ -4423,19 +4423,7 @@ export class NightForestWorld {
     const groundY = 0.92;
     const topY = 0.92 + 3.74;
 
-    // U-shaped First-Floor Gallery & continuous corridor (constant height, zero gaps)
-    if (currentFloorY >= 4.45) {
-      const onBackGallery = lx >= -19.0 && lx <= -16.05 && lz >= -5.5 && lz <= 5.5;
-      const onLeftWing = lx >= -16.15 && lx <= 2.0 && lz >= 3.25 && lz <= 5.5;
-      const onRightWing = lx >= -16.15 && lx <= 2.0 && lz >= -5.5 && lz <= -3.25;
-      const inUpperRoom = lx >= -12.2 && lx <= -1.2 && lz >= 5.3 && lz <= 10.5;
-      if (onBackGallery || onLeftWing || onRightWing || inUpperRoom) {
-        return topY;
-      }
-    }
-
-    // Center Split Staircase:
-    // 1. Central flight (x: -10.4 to -14.6, z: -1.45 to +1.45, groundY -> midY)
+    // Center Split Staircase (check BEFORE upper wings so |lz| 3.25..3.45 slopes smoothly down)
     const midY = groundY + 2.86;
     if (lx >= -14.6 && lx <= -10.1 && Math.abs(lz) <= 1.45) {
       const t = Math.max(0, Math.min(1, (-10.4 - lx) / 4.2));
@@ -4445,12 +4433,22 @@ export class NightForestWorld {
       }
     }
 
-    // 2. Center Split Landing & Left/Right Split Arms (x: -16.2 to -14.4, z: -3.45 to +3.45)
     if (lx >= -16.2 && lx <= -14.4 && Math.abs(lz) <= 3.45) {
       const absZ = Math.abs(lz);
       const stairY = absZ <= 1.4 ? midY : midY + Math.min(1, (absZ - 1.4) / 2.0) * (topY - midY);
       if (Math.abs(stairY - currentFloorY) <= 1.35) {
         return stairY;
+      }
+    }
+
+    // U-shaped First-Floor Gallery & continuous corridor (constant height, zero gaps)
+    if (currentFloorY >= 4.45) {
+      const onBackGallery = lx >= -19.0 && lx <= -16.05 && lz >= -5.5 && lz <= 5.5;
+      const onLeftWing = lx >= -16.15 && lx <= 2.0 && lz >= 3.25 && lz <= 5.5;
+      const onRightWing = lx >= -16.15 && lx <= 2.0 && lz >= -5.5 && lz <= -3.25;
+      const inUpperRoom = lx >= -12.2 && lx <= -1.2 && lz >= 5.3 && lz <= 10.5;
+      if (onBackGallery || onLeftWing || onRightWing || inUpperRoom) {
+        return topY;
       }
     }
 

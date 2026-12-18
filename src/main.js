@@ -122,7 +122,7 @@ class HorrorGame {
 
     // Three.js core
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -216,6 +216,16 @@ class HorrorGame {
       } else if (this.state === STATE.ON_FOOT) {
         this.flashlightOn = !this.flashlightOn;
         this.world.setFlashlightEnabled(this.flashlightOn);
+
+    // Pre-compile standing demon puppet shaders/textures so activation has zero frame hitch
+    const demonGrp = this.world.weepingRig?.standingDemonGroup;
+    if (demonGrp && !this._puppetShadersWarmed) {
+      this._puppetShadersWarmed = true;
+      const prevVis = demonGrp.visible;
+      demonGrp.visible = true;
+      this.renderer.compile(this.scene, this.camera);
+      demonGrp.visible = prevVis;
+    }
         this.flashlightBtn.textContent = `Flashlight [F]: ${this.flashlightOn ? 'ON' : 'OFF'}`;
         this.headlightBtn.textContent = `LIGHT [F]: ${this.flashlightOn ? 'ON' : 'OFF'}`;
       }
@@ -721,6 +731,16 @@ class HorrorGame {
 
     this.world.setFlashlightEnabled(this.flashlightOn);
 
+    // Pre-compile standing demon puppet shaders/textures so activation has zero frame hitch
+    const demonGrp = this.world.weepingRig?.standingDemonGroup;
+    if (demonGrp && !this._puppetShadersWarmed) {
+      this._puppetShadersWarmed = true;
+      const prevVis = demonGrp.visible;
+      demonGrp.visible = true;
+      this.renderer.compile(this.scene, this.camera);
+      demonGrp.visible = prevVis;
+    }
+
     this.hud.classList.remove('hidden');
     this.rideTelemetry.classList.add('hidden');
     this.footTelemetry.classList.remove('hidden');
@@ -1062,9 +1082,9 @@ class HorrorGame {
         const inUpperRoom = this.playerPos.z > MANSION_Z + 5.2;
         let maxZ = nearUpperDoor || inUpperRoom ? MANSION_Z + 9.9 : MANSION_Z + 4.85;
         if (lx > -16.05) {
-          if (lx <= -14.35 && Math.abs(lz) < 3.65) {
-            minZ = MANSION_Z - 3.55;
-            maxZ = MANSION_Z + 3.55;
+          if (lx <= -14.35 && Math.abs(lz) < 4.95) {
+            minZ = MANSION_Z - 4.85;
+            maxZ = MANSION_Z + 4.85;
           } else if (this.playerPos.z >= MANSION_Z) {
             minZ = MANSION_Z + 3.85;
             if (inUpperRoom && !nearUpperDoor) {
@@ -2229,6 +2249,16 @@ class HorrorGame {
     }
     this.stamina = 100;
     this.world.setFlashlightEnabled(this.flashlightOn);
+
+    // Pre-compile standing demon puppet shaders/textures so activation has zero frame hitch
+    const demonGrp = this.world.weepingRig?.standingDemonGroup;
+    if (demonGrp && !this._puppetShadersWarmed) {
+      this._puppetShadersWarmed = true;
+      const prevVis = demonGrp.visible;
+      demonGrp.visible = true;
+      this.renderer.compile(this.scene, this.camera);
+      demonGrp.visible = prevVis;
+    }
     this.world.respawnPuppetInBlockedRoom();
 
     const bx = this.world.buildingGroup.position.x;
