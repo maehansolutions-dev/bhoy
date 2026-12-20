@@ -50,6 +50,11 @@ export class AudioManager {
     this.screamAudio.volume = 1.0;
     this.screamAudio.preload = 'auto';
 
+    this.ambulanceAudio = new Audio('/sounds/ambulance_sound.mp3');
+    this.ambulanceAudio.loop = true;
+    this.ambulanceAudio.volume = 0;
+    this.ambulanceAudio.preload = 'auto';
+
     this.pianoStrumAudio = new Audio('/sounds/pianostrum.mpeg');
     this.pianoStrumAudio.volume = 0.95;
     this.pianoStrumAudio.preload = 'auto';
@@ -537,5 +542,20 @@ export class AudioManager {
     this.screamAudio.volume = 1.0;
     this.screamAudio.currentTime = 0;
     this.screamAudio.play().catch((err) => console.warn('Scream play failed:', err));
+  }
+
+  playAmbulanceSiren(volume = 0.6) {
+    this.ambulanceAudio.volume = Math.max(0, Math.min(1, volume));
+    if (this.ambulanceAudio.paused) {
+      this.ambulanceAudio.currentTime = 0;
+      this.ambulanceAudio.play().catch((err) => console.warn('Ambulance siren play failed:', err));
+    }
+  }
+
+  stopAmbulanceSiren() {
+    this.ambulanceAudio.volume = 0;
+    if (!this.ambulanceAudio.paused) {
+      this.ambulanceAudio.pause();
+    }
   }
 }

@@ -13,6 +13,7 @@ import {
   getRoadCenterX,
 } from './scenes/NightForestWorld.js';
 import { CutscenePlayer } from './ui/CutscenePlayer.js';
+import { HospitalEndingScene } from './scenes/HospitalEndingScene.js';
 
 const STATE = {
   LOADING: 'LOADING',
@@ -102,7 +103,9 @@ class HorrorGame {
     this.climaxThrowHud = document.getElementById('climax-throw-hud');
     this.climaxThrowCountEl = document.getElementById('climax-throw-count');
     this.climaxThrowTimerEl = document.getElementById('climax-throw-timer');
-    this.victoryScreen = document.getElementById('victory-screen');
+    this.endingHudOverlay = document.getElementById('ending-hud-overlay');
+    this.endingSubtitle = document.getElementById('ending-subtitle');
+    this.endingActions = document.getElementById('ending-actions');
     this.victoryPlayAgainBtn = document.getElementById('victory-play-again-btn');
     this.hasCrowbar = false;
     this.isPryingDoor = false;
@@ -160,6 +163,7 @@ class HorrorGame {
       this.loadingBarFill.style.width = `${pct}%`;
       this.loadingStatus.textContent = msg;
     });
+    this.hospitalEnding = new HospitalEndingScene();
 
     // Gameplay state
     this.scooterPos = new THREE.Vector3(0, 0, 0);
@@ -195,6 +199,7 @@ class HorrorGame {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.composer?.setSize(window.innerWidth, window.innerHeight);
+      this.hospitalEnding?.resize(window.innerWidth, window.innerHeight);
     });
 
     this.startRideBtn.addEventListener('click', async () => {
@@ -1884,21 +1889,72 @@ class HorrorGame {
         this._clearClimaxEffects();
         cs.phase = 'shutter_close';
         cs.timer = 0;
+        this.audio.playAmbulanceSiren(0.65);
         this.blinkOverlay?.classList.add('closing', 'closed');
-        this.hudObjective.textContent = 'The curse of Plot No 6 has ended...';
+        this.hudObjective.textContent = 'Distant ambulance sirens...';
       }
       return;
     }
 
     if (cs.phase === 'shutter_close') {
       this.audio.updateDollWalk(false);
-      if (cs.timer >= 1.6) {
-        cs.phase = 'victory';
+      // 1. Wait 5-6 seconds with eyes closed and ambulance sirens playing
+      if (cs.timer >= 5.5) {
+        cs.phase = 'hospital_ending';
+        cs.timer = 0;
+        cs.subStage = 'stretcher';
+        this.hospitalEnding.build();
+        this.hospitalEnding.setStage('stretcher');
+        this.canvas.classList.remove('playing-locked');
         this.hud?.classList.add('hidden');
-        this.victoryScreen?.classList.remove('hidden');
+        this.endingActions?.classList.add('hidden');
+        this.endingHudOverlay?.classList.remove('hidden');
+        this.blinkOverlay?.classList.remove('closing', 'closed');
+        if (this.endingSubtitle) {
+          this.endingSubtitle.textContent = 'Paramedics carry you out on a stretcher...';
+        }
         if (document.pointerLockElement) {
           document.exitPointerLock?.();
         }
+      }
+      return;
+    }
+
+    if (cs.phase === 'hospital_ending') {
+      this.hospitalEnding.update(dt, cs.timer);
+
+      // 2. Stretcher open for ~3.6s -> close eyes (2.2s) -> open inside Ambulance
+      if (cs.subStage === 'stretcher' && cs.timer >= 3.6) {
+        cs.subStage = 'ambulance_black';
+        cs.timer = 0;
+        this.blinkOverlay?.classList.add('closing', 'closed');
+        if (this.endingSubtitle) this.endingSubtitle.textContent = '';
+      } else if (cs.subStage === 'ambulance_black' && cs.timer >= 2.2) {
+        cs.subStage = 'ambulance';
+        cs.timer = 0;
+        this.hospitalEnding.setStage('ambulance');
+        this.blinkOverlay?.classList.remove('closing', 'closed');
+        if (this.endingSubtitle) {
+          this.endingSubtitle.textContent = 'Inside the ambulance...';
+        }
+      } else if (cs.subStage === 'ambulance' && cs.timer >= 4.0) {
+        // 3. Ambulance eyes close for 5-6 seconds (5.5s) -> open in Hospital Room
+        cs.subStage = 'hospital_black';
+        cs.timer = 0;
+        this.audio.stopAmbulanceSiren();
+        this.blinkOverlay?.classList.add('closing', 'closed');
+        if (this.endingSubtitle) this.endingSubtitle.textContent = '';
+      } else if (cs.subStage === 'hospital_black' && cs.timer >= 5.5) {
+        cs.subStage = 'hospital';
+        cs.timer = 0;
+        this.hospitalEnding.setStage('hospital');
+        this.blinkOverlay?.classList.remove('closing', 'closed');
+        if (this.endingSubtitle) {
+          this.endingSubtitle.textContent = 'Your family is beside you. You survived Plot No 6.';
+        }
+      } else if (cs.subStage === 'hospital' && cs.timer >= 3.2) {
+        cs.subStage = 'done';
+        this.endingActions?.classList.remove('hidden');
       }
     }
   }
@@ -2325,7 +2381,9 @@ class HorrorGame {
         }
       }
 
-      if (this.climaxState?.phase === 'flash_scream' || this.climaxState?.phase === 'burn_cutscene') {
+      if (this.climaxState?.phase === 'hospital_ending') {
+        this.renderer.render(this.hospitalEnding.scene, this.hospitalEnding.camera);
+      } else if (this.climaxState?.phase === 'flash_scream' || this.climaxState?.phase === 'burn_cutscene') {
         this.composer.render();
       } else {
         this.renderer.render(this.scene, this.camera);

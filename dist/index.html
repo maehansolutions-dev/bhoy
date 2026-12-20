@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>ভয় &mdash; Detective Sneha</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <script type="module" crossorigin src="/assets/index-C5oGiMM_.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DqjzY6V-.css">
+    <script type="module" crossorigin src="/assets/index-Cg20iuQP.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-oLqlc5_1.css">
   </head>
   <body>
     <div id="game-root">
@@ -118,11 +118,10 @@
         </div>
       </div>
 
-      <!-- Victory / Escape Screen -->
-      <div id="victory-screen" class="victory-screen hidden">
-        <h2 class="victory-title">CURSE BROKEN</h2>
-        <p class="victory-sub">You banished the haunted puppet and escaped Plot No 6 alive.</p>
-        <div class="death-actions">
+      <!-- In-Engine 3D Ending Cutscene HUD (Subtitles & Play Again) -->
+      <div id="ending-hud-overlay" class="ending-hud-overlay hidden">
+        <div id="ending-subtitle" class="ending-subtitle"></div>
+        <div id="ending-actions" class="ending-actions hidden">
           <button id="victory-play-again-btn" class="primary-btn">Play Again</button>
         </div>
       </div>
