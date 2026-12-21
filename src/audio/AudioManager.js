@@ -55,6 +55,11 @@ export class AudioManager {
     this.ambulanceAudio.volume = 0;
     this.ambulanceAudio.preload = 'auto';
 
+    this.whisperAudio = new Audio('/sounds/whisper.mpeg');
+    this.whisperAudio.loop = true;
+    this.whisperAudio.volume = 0.92;
+    this.whisperAudio.preload = 'auto';
+
     this.pianoStrumAudio = new Audio('/sounds/pianostrum.mpeg');
     this.pianoStrumAudio.volume = 0.95;
     this.pianoStrumAudio.preload = 'auto';
@@ -459,6 +464,19 @@ export class AudioManager {
     this.updateBlockedRoomWeeping(false);
     this.updateDollWalk(false);
     this.stopFootsteps();
+    this.stopWhisper();
+  }
+
+  playWhisper() {
+    this.whisperAudio.volume = 0.92;
+    this.whisperAudio.currentTime = 0;
+    this.whisperAudio.play().catch((err) => console.warn('Whisper play failed:', err));
+  }
+
+  stopWhisper() {
+    if (!this.whisperAudio.paused) {
+      this.whisperAudio.pause();
+    }
   }
 
   playTempleBell() {

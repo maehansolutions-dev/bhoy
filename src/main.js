@@ -64,6 +64,7 @@ class HorrorGame {
     this.hallExitX = null;
     this.blockedRoomStayTimer = 0;
     this.chasePhase = 'idle';
+    this.puppetAwakened = false;
     this.chaseStandTimer = 0;
     this.chaseWalkPhase = 0;
     this.playerBreadcrumbs = [];
@@ -453,7 +454,8 @@ class HorrorGame {
         (!this.world.doorOpened && !this.world.frontDoorLocked) ||
         this.manuscriptOpen ||
         this.hideState ||
-        !this.hasDiscoveredManuscript3
+        !this.hasDiscoveredManuscript3 ||
+        !this.puppetAwakened
       ) {
         return;
       }
@@ -1186,6 +1188,7 @@ class HorrorGame {
           this.blockedRoomStayTimer += dt;
           if (this.blockedRoomStayTimer >= 10.0) {
             this.chasePhase = 'standing';
+            this.puppetAwakened = true;
             this.chaseStandTimer = 0;
             this.audio.updateBlockedRoomWeeping(false);
             this.playerBreadcrumbs = [{ x: blx, y: this.interiorFloorY, z: blz }];
@@ -1408,12 +1411,16 @@ class HorrorGame {
             this.playerPos.z,
             this.interiorFloorY
           );
-          if (openArt && this.hasDiscoveredManuscript3) {
+          if (openArt && this.hasDiscoveredManuscript3 && this.puppetAwakened) {
             this.hudObjective.textContent = openArt.isSmallDoll
               ? 'Press C to collect the doll'
               : 'Press C to collect the artifact';
             this.collectBtn?.classList.remove('hidden');
             this.readBtn?.classList.add('hidden');
+          } else if (openArt && this.hasDiscoveredManuscript3 && !this.puppetAwakened) {
+            this.collectBtn?.classList.add('hidden');
+            this.readBtn?.classList.add('hidden');
+            this.hudObjective.textContent = 'Awaken the puppet in the upper Blocked Room before collecting';
           } else if (openMs) {
             this.collectBtn?.classList.add('hidden');
             this.readBtn?.classList.remove('hidden');
@@ -1734,7 +1741,6 @@ class HorrorGame {
     if (this.climaxFlashOverlay) {
       this.climaxFlashOverlay.classList.remove('hidden');
     }
-    this.audio.playScream();
     this.audio.updateDollWalk(false);
     const mansionBaseX = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
     this._spawnClimaxFireEffect(mansionBaseX);
@@ -1869,6 +1875,7 @@ class HorrorGame {
         this.climaxFlashOverlay?.classList.add('hidden');
         cs.phase = 'burn_cutscene';
         cs.timer = 0;
+        this.audio.playScream();
         this.hudObjective.textContent = 'The giant puppet is burning in flames!';
       }
       return;
@@ -2150,6 +2157,7 @@ class HorrorGame {
       yaw: this.playerYaw,
     };
     this.audio.stopAllChaseAudio();
+    this.audio.playWhisper();
     if (document.pointerLockElement) {
       document.exitPointerLock?.();
     }
@@ -2257,6 +2265,7 @@ class HorrorGame {
     // 4. Dark screen + white swish + sounds/kill.mpeg (5.2s)
     if (!ca.swishStarted && ca.timer >= 5.2) {
       ca.swishStarted = true;
+      this.audio.stopWhisper();
       this.killSwishOverlay?.classList.remove('hidden');
       this.audio.playKillSound();
     }
@@ -2273,6 +2282,7 @@ class HorrorGame {
 
   _restartFromManorEntrance() {
     this.audio.stopAllChaseAudio();
+    this.audio.playWhisper();
     this.audio.setInsideMansion(false);
     this.chasePhase = 'idle';
     this.catchAnim = null;
@@ -2293,6 +2303,7 @@ class HorrorGame {
 
   _respawnAtDeathSpot() {
     this.audio.stopAllChaseAudio();
+    this.audio.playWhisper();
     this.catchAnim = null;
     this.hideState = null;
     this.chaseWalkPhase = 0;
