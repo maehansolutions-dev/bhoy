@@ -2282,9 +2282,9 @@ class HorrorGame {
 
   _restartFromManorEntrance() {
     this.audio.stopAllChaseAudio();
-    this.audio.playWhisper();
     this.audio.setInsideMansion(false);
     this.chasePhase = 'idle';
+    this.puppetAwakened = false;
     this.catchAnim = null;
     this.blockedRoomStayTimer = 0;
     this.chaseStandTimer = 0;
@@ -2303,10 +2303,18 @@ class HorrorGame {
 
   _respawnAtDeathSpot() {
     this.audio.stopAllChaseAudio();
-    this.audio.playWhisper();
     this.catchAnim = null;
     this.hideState = null;
     this.chaseWalkPhase = 0;
+
+    if (this.collectedArtifacts.has('small_doll') && !this.dollDeliveredToPuja) {
+      this.collectedArtifacts.delete('small_doll');
+      this.dollDeliveryTimer = 0;
+      this.world.hideSmallDollRandomly();
+      this._refreshChecklistUI();
+      this.dollNoticeTimer = 4.5;
+      this.dollNoticeMsg = 'You dropped the doll! Find it again in the manor.';
+    }
 
     if (this.deathSpot) {
       this.playerPos.set(this.deathSpot.x, this.deathSpot.floorY + 1.68, this.deathSpot.z);
