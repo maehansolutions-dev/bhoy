@@ -1021,6 +1021,10 @@ class HorrorGame {
       this.drawerBtns?.classList.add('hidden');
       this.openDoorBtn.classList.add('hidden');
       this.hudStance.textContent = 'HIDING';
+      if (this.chasePhase === 'chasing' && this.world.weepingFigureGroup) {
+        const mbx = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
+        this._updatePuppetChase(dt, mbx, this.playerPos.x - mbx, this.playerPos.z - MANSION_Z, false, false);
+      }
       return;
     }
 
@@ -2070,28 +2074,43 @@ class HorrorGame {
     }
   }
 
+  _getManorZone(x, y, z) {
+    if (y >= 4.45) {
+      if (z > 5.5) return x < -7.2 ? 'blocked' : 'upper_room';
+      if (x <= -16.05) return 'back_gal';
+      if (z >= 3.3) return 'wing_l';
+      if (z <= -3.3) return 'wing_r';
+      return 'stair_top';
+    }
+    if (y >= 3.5) return 'stair_mid';
+    if (x < -18.5) return 'puja';
+    if (z > 5.5) {
+      if (x > 0.2) return 'kitchen';
+      return x > -7.5 ? 'room1' : 'room2';
+    }
+    if (z < -5.5) return 'room3';
+    return 'hall';
+  }
+
   _getShortestChaseTarget(fx, fy, fz, px, py, pz) {
     const groundY = 0.92;
     const midY = 0.92 + 2.86;
     const topY = 0.92 + 3.74;
 
-    const sameFloor = Math.abs(fy - py) < 1.25;
-    if (sameFloor && !this._isBlockedByClosedDoor(fx, fz, fy, px, pz, py)) {
-      const sameZone =
-        (fz > 5.2 && pz > 5.2) ||
-        (fz < -5.2 && pz < -5.2) ||
-        (Math.abs(fz) <= 5.2 && Math.abs(pz) <= 5.2);
-      if (sameZone) {
-        return { x: px, y: py, z: pz };
-      }
+    const fZone = this._getManorZone(fx, fy, fz);
+    const pZone = this._getManorZone(px, py, pz);
+    if (fZone === pZone && Math.abs(fy - py) < 1.25) {
+      return { x: px, y: py, z: pz };
     }
 
     const nodes = [
-      { id: 'blocked', x: -8.5, y: topY, z: 7.8 },
+      { id: 'blocked', x: -9.5, y: topY, z: 8.0 },
       { id: 'upper_inner_door', x: -7.2, y: topY, z: 8.0, gate: 'upper_inner_right' },
-      { id: 'upper_room', x: -4.2, y: topY, z: 7.5 },
-      { id: 'upper_door_r', x: -4.2, y: topY, z: 4.9, gate: 'upper_1_-4.2' },
-      { id: 'upper_door_l', x: -10.4, y: topY, z: 4.9, gate: 'upper_1_-10.4' },
+      { id: 'upper_room', x: -4.2, y: topY, z: 8.0 },
+      { id: 'upper_door_r_in', x: -4.2, y: topY, z: 6.0, gate: 'upper_1_-4.2' },
+      { id: 'upper_door_r_out', x: -4.2, y: topY, z: 4.5, gate: 'upper_1_-4.2' },
+      { id: 'upper_door_l_in', x: -10.4, y: topY, z: 6.0, gate: 'upper_1_-10.4' },
+      { id: 'upper_door_l_out', x: -10.4, y: topY, z: 4.5, gate: 'upper_1_-10.4' },
       { id: 'wing_l', x: -14.8, y: topY, z: 4.2 },
       { id: 'wing_r', x: -14.8, y: topY, z: -4.2 },
       { id: 'back_gal', x: -17.2, y: topY, z: 0.0 },
@@ -2099,21 +2118,30 @@ class HorrorGame {
       { id: 'split_r', x: -15.3, y: (midY + topY) * 0.5, z: -2.5 },
       { id: 'stair_mid', x: -14.6, y: midY, z: 0.0 },
       { id: 'stair_bot', x: -10.2, y: groundY, z: 0.0 },
-      { id: 'hall_w', x: -16.0, y: groundY, z: 0.0 },
+      { id: 'hall_w', x: -16.5, y: groundY, z: -2.5 },
+      { id: 'hall_mid', x: -9.5, y: groundY, z: 0.0 },
       { id: 'hall_e', x: -3.5, y: groundY, z: 0.0 },
-      { id: 'kitchen', x: 3.5, y: groundY, z: 7.5 },
+      { id: 'kitchen_door', x: 3.5, y: groundY, z: 4.6 },
+      { id: 'kitchen', x: 3.5, y: groundY, z: 7.8 },
+      { id: 'r1_door', x: -5.5, y: groundY, z: 4.6, gate: 'room1' },
       { id: 'room1', x: -5.5, y: groundY, z: 7.8, gate: 'room1' },
+      { id: 'r2_door', x: -9.5, y: groundY, z: 4.6, gate: 'room2' },
       { id: 'room2', x: -9.5, y: groundY, z: 7.8, gate: 'room2' },
+      { id: 'r3_door', x: -13.5, y: groundY, z: -4.6, gate: 'room3' },
       { id: 'room3', x: -13.5, y: groundY, z: -7.8, gate: 'room3' },
+      { id: 'puja_door', x: -17.8, y: groundY, z: -2.5, gate: 'room4' },
       { id: 'puja', x: -20.5, y: groundY, z: -2.5, gate: 'room4' },
     ];
     const edges = [
       ['blocked', 'upper_inner_door'],
       ['upper_inner_door', 'upper_room'],
-      ['blocked', 'upper_door_l'],
-      ['upper_room', 'upper_door_r'],
-      ['upper_door_r', 'wing_l'],
-      ['upper_door_l', 'wing_l'],
+      ['blocked', 'upper_door_l_in'],
+      ['upper_door_l_in', 'upper_door_l_out'],
+      ['upper_door_l_out', 'wing_l'],
+      ['upper_door_l_out', 'upper_door_r_out'],
+      ['upper_room', 'upper_door_r_in'],
+      ['upper_door_r_in', 'upper_door_r_out'],
+      ['upper_door_r_out', 'wing_l'],
       ['wing_l', 'split_l'],
       ['wing_l', 'back_gal'],
       ['wing_r', 'split_r'],
@@ -2121,14 +2149,20 @@ class HorrorGame {
       ['split_l', 'stair_mid'],
       ['split_r', 'stair_mid'],
       ['stair_mid', 'stair_bot'],
-      ['stair_bot', 'hall_w'],
-      ['stair_bot', 'hall_e'],
-      ['hall_e', 'kitchen'],
-      ['hall_e', 'room1'],
-      ['stair_bot', 'room2'],
-      ['stair_bot', 'room3'],
-      ['hall_w', 'room3'],
-      ['hall_w', 'puja'],
+      ['stair_bot', 'hall_mid'],
+      ['hall_mid', 'hall_w'],
+      ['hall_mid', 'hall_e'],
+      ['hall_e', 'kitchen_door'],
+      ['kitchen_door', 'kitchen'],
+      ['hall_e', 'r1_door'],
+      ['r1_door', 'room1'],
+      ['hall_mid', 'r2_door'],
+      ['r2_door', 'room2'],
+      ['hall_mid', 'r3_door'],
+      ['hall_w', 'r3_door'],
+      ['r3_door', 'room3'],
+      ['hall_w', 'puja_door'],
+      ['puja_door', 'puja'],
     ];
 
     const isOpen = (n) => !n.gate || this.world.isRoomOpen(n.gate);
@@ -2147,7 +2181,10 @@ class HorrorGame {
       for (const n of nodes) {
         if (!isOpen(n)) continue;
         if (Math.abs(n.y - y) > 1.8) continue;
-        const d = Math.hypot(x - n.x, z - n.z) + Math.abs(y - n.y) * 1.5;
+        // Prefer nodes in the same zone so we don't pick a node through a wall
+        const nZone = this._getManorZone(n.x, n.y, n.z);
+        const zonePenalty = nZone === this._getManorZone(x, y, z) ? 0 : 12;
+        const d = Math.hypot(x - n.x, z - n.z) + Math.abs(y - n.y) * 1.5 + zonePenalty;
         if (d < bestD) {
           bestD = d;
           best = n.id;
@@ -2193,7 +2230,7 @@ class HorrorGame {
       step = prev[step];
     }
     const nextNode = byId[step];
-    if (Math.hypot(nextNode.x - fx, nextNode.z - fz) < 0.7 && prev[step] === startId) {
+    if (Math.hypot(nextNode.x - fx, nextNode.z - fz) < 0.55 && step === goalId) {
       return { x: px, y: py, z: pz };
     }
     return { x: nextNode.x, y: nextNode.y, z: nextNode.z };
@@ -2204,10 +2241,10 @@ class HorrorGame {
     if (!fg) return;
 
     const artRatio = Math.min(5, this.collectedArtifacts.size) / 5;
-    const baseSpeed = 1.12 + artRatio * (1.62 - 1.12);
-    const slowSpeed = 1.48 + artRatio * (2.02 - 1.48);
-    const baseCadence = 4.0 + artRatio * (5.4 - 4.0);
-    const slowCadence = 5.8 + artRatio * (7.4 - 5.8);
+    const baseSpeed = 0.92 + artRatio * (1.28 - 0.92);
+    const slowSpeed = 1.08 + artRatio * (1.28 - 1.08);
+    const baseCadence = 3.6 + artRatio * (4.6 - 3.6);
+    const slowCadence = 4.6 + artRatio * (5.6 - 4.6);
 
     const playerSlowed = !this.hideState && (!playerIsMoving || !playerWantsRun);
     const chaseSpeed = playerSlowed ? slowSpeed : baseSpeed;
@@ -2223,9 +2260,18 @@ class HorrorGame {
         { x: -14.8, y: 4.66, z: 4.2 },
         { x: -14.8, y: 4.66, z: -4.2 },
       ];
-      if (this.patrolIndex === undefined) this.patrolIndex = 0;
+      if (this.patrolIndex === undefined) {
+        // Start patrol at a spot away from the hiding furniture
+        this.patrolIndex = patrolSpots.findIndex(
+          (s) => Math.hypot(s.x - playerLx, s.z - playerLz) > 6.0 || Math.abs(s.y - this.interiorFloorY) > 1.5
+        );
+        if (this.patrolIndex < 0) this.patrolIndex = 0;
+      }
       const wp = patrolSpots[this.patrolIndex % patrolSpots.length];
-      if (Math.hypot(wp.x - fg.position.x, wp.z - fg.position.z) < 0.85 && Math.abs(wp.y - fg.position.y) < 1.0) {
+      if (
+        (Math.hypot(wp.x - fg.position.x, wp.z - fg.position.z) < 0.85 && Math.abs(wp.y - fg.position.y) < 1.0) ||
+        (Math.hypot(wp.x - playerLx, wp.z - playerLz) < 3.5 && Math.abs(wp.y - this.interiorFloorY) < 1.2)
+      ) {
         this.patrolIndex = (this.patrolIndex + 1) % patrolSpots.length;
       }
       const nextWp = patrolSpots[this.patrolIndex % patrolSpots.length];
@@ -2284,11 +2330,15 @@ class HorrorGame {
       playerLz,
       this.interiorFloorY
     );
+    const sameZoneForCatch =
+      this._getManorZone(fg.position.x, fg.position.y, fg.position.z) ===
+      this._getManorZone(playerLx, this.interiorFloorY, playerLz);
 
     if (
       !this.hideState &&
       !blockedByRailing &&
       !blockedByDoor &&
+      sameZoneForCatch &&
       distToPlayer < 1.15 &&
       Math.abs(this.interiorFloorY - fg.position.y) < 0.65
     ) {
