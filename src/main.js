@@ -694,7 +694,7 @@ class HorrorGame {
     if (this.accelPedal) this.accelPedal.classList.remove('hidden');
     this.scooterCockpit.classList.remove('hidden');
 
-    this.hudPhaseLabel.textContent = 'Riding Vespa to Plot No 6';
+    this.hudPhaseLabel.textContent = 'Riding Scooter to Plot No 6';
     this.hudObjective.textContent = 'Hold the Accelerator Pedal (or W / ↑) to ride faster to Plot No 6';
     this.controlsHint.textContent = 'Hold ACCEL Pedal / Right Grip / W / ↑: Accelerate • S / ↓: Slow';
 
@@ -1117,7 +1117,7 @@ class HorrorGame {
         }
         this.playerPos.z = Math.max(minZ, Math.min(maxZ, this.playerPos.z));
       } else if (this.interiorFloorY >= 3.5) {
-        const spanZ = lx <= -14.55 ? 3.55 : 1.32;
+        const spanZ = lx <= -14.55 ? 3.45 : 1.35;
         this.playerPos.z = Math.max(MANSION_Z - spanZ, Math.min(MANSION_Z + spanZ, this.playerPos.z));
       } else {
         const nearKitchenArch = lx > 0.5 && lx < 6.9;
@@ -1228,6 +1228,7 @@ class HorrorGame {
 
         if (p >= 1) {
           this.chasePhase = 'chasing';
+          this.audio.playCreepyChaseMusic();
           if (!this.world.frontDoorLocked) {
             this.world.lockFrontDoor();
             this.audio.playCupboardThud();
@@ -1301,6 +1302,7 @@ class HorrorGame {
             this.dollNoticeMsg = 'You brought the doll to the Puja Room! The main front door is now open — escape outside!';
             this.world.unlockAndOpenFrontDoor();
             this.audio.playDoorCreak();
+            this.audio.stopCreepyChaseMusic();
           } else {
             this.dollDeliveryTimer -= dt;
             if (this.dollDeliveryTimer <= 0) {
@@ -1461,6 +1463,17 @@ class HorrorGame {
               hideSpot.type === 'almirah'
                 ? 'Press H to hide inside the almirah'
                 : `Press H to hide under ${hideSpot.label}`;
+          } else if (
+            this.interiorFloorY < 3.5 &&
+            this.playerPos.x - mansionBaseX < -18.5 &&
+            this.playerPos.z - MANSION_Z >= -5.2 &&
+            this.playerPos.z - MANSION_Z <= 0.2 &&
+            !this.hasDiscoveredManuscript3
+          ) {
+            this.collectBtn?.classList.add('hidden');
+            this.readBtn?.classList.add('hidden');
+            this.hudObjective.textContent =
+              'Open the Puja shelf drawers (1, 2, 3) and read the manuscript';
           } else if (this.world.getNearestDrawerShelf(this.playerPos.x, this.playerPos.z, this.interiorFloorY)) {
             this.hudObjective.textContent = 'Press 1, 2, or 3 to open/close the 3 shelf drawers';
           } else if (
@@ -2057,42 +2070,182 @@ class HorrorGame {
     }
   }
 
+  _getShortestChaseTarget(fx, fy, fz, px, py, pz) {
+    const groundY = 0.92;
+    const midY = 0.92 + 2.86;
+    const topY = 0.92 + 3.74;
+
+    const sameFloor = Math.abs(fy - py) < 1.25;
+    if (sameFloor && !this._isBlockedByClosedDoor(fx, fz, fy, px, pz, py)) {
+      const sameZone =
+        (fz > 5.2 && pz > 5.2) ||
+        (fz < -5.2 && pz < -5.2) ||
+        (Math.abs(fz) <= 5.2 && Math.abs(pz) <= 5.2);
+      if (sameZone) {
+        return { x: px, y: py, z: pz };
+      }
+    }
+
+    const nodes = [
+      { id: 'blocked', x: -8.5, y: topY, z: 7.8 },
+      { id: 'upper_inner_door', x: -7.2, y: topY, z: 8.0, gate: 'upper_inner_right' },
+      { id: 'upper_room', x: -4.2, y: topY, z: 7.5 },
+      { id: 'upper_door_r', x: -4.2, y: topY, z: 4.9, gate: 'upper_1_-4.2' },
+      { id: 'upper_door_l', x: -10.4, y: topY, z: 4.9, gate: 'upper_1_-10.4' },
+      { id: 'wing_l', x: -14.8, y: topY, z: 4.2 },
+      { id: 'wing_r', x: -14.8, y: topY, z: -4.2 },
+      { id: 'back_gal', x: -17.2, y: topY, z: 0.0 },
+      { id: 'split_l', x: -15.3, y: (midY + topY) * 0.5, z: 2.5 },
+      { id: 'split_r', x: -15.3, y: (midY + topY) * 0.5, z: -2.5 },
+      { id: 'stair_mid', x: -14.6, y: midY, z: 0.0 },
+      { id: 'stair_bot', x: -10.2, y: groundY, z: 0.0 },
+      { id: 'hall_w', x: -16.0, y: groundY, z: 0.0 },
+      { id: 'hall_e', x: -3.5, y: groundY, z: 0.0 },
+      { id: 'kitchen', x: 3.5, y: groundY, z: 7.5 },
+      { id: 'room1', x: -5.5, y: groundY, z: 7.8, gate: 'room1' },
+      { id: 'room2', x: -9.5, y: groundY, z: 7.8, gate: 'room2' },
+      { id: 'room3', x: -13.5, y: groundY, z: -7.8, gate: 'room3' },
+      { id: 'puja', x: -20.5, y: groundY, z: -2.5, gate: 'room4' },
+    ];
+    const edges = [
+      ['blocked', 'upper_inner_door'],
+      ['upper_inner_door', 'upper_room'],
+      ['blocked', 'upper_door_l'],
+      ['upper_room', 'upper_door_r'],
+      ['upper_door_r', 'wing_l'],
+      ['upper_door_l', 'wing_l'],
+      ['wing_l', 'split_l'],
+      ['wing_l', 'back_gal'],
+      ['wing_r', 'split_r'],
+      ['wing_r', 'back_gal'],
+      ['split_l', 'stair_mid'],
+      ['split_r', 'stair_mid'],
+      ['stair_mid', 'stair_bot'],
+      ['stair_bot', 'hall_w'],
+      ['stair_bot', 'hall_e'],
+      ['hall_e', 'kitchen'],
+      ['hall_e', 'room1'],
+      ['stair_bot', 'room2'],
+      ['stair_bot', 'room3'],
+      ['hall_w', 'room3'],
+      ['hall_w', 'puja'],
+    ];
+
+    const isOpen = (n) => !n.gate || this.world.isRoomOpen(n.gate);
+    const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+    const adj = Object.fromEntries(nodes.map((n) => [n.id, []]));
+    for (const [a, b] of edges) {
+      if (isOpen(byId[a]) && isOpen(byId[b])) {
+        adj[a].push(b);
+        adj[b].push(a);
+      }
+    }
+
+    const nearestNode = (x, y, z) => {
+      let best = null;
+      let bestD = Infinity;
+      for (const n of nodes) {
+        if (!isOpen(n)) continue;
+        if (Math.abs(n.y - y) > 1.8) continue;
+        const d = Math.hypot(x - n.x, z - n.z) + Math.abs(y - n.y) * 1.5;
+        if (d < bestD) {
+          bestD = d;
+          best = n.id;
+        }
+      }
+      return best;
+    };
+
+    const startId = nearestNode(fx, fy, fz);
+    const goalId = nearestNode(px, py, pz);
+    if (!startId || !goalId || startId === goalId) {
+      return { x: px, y: py, z: pz };
+    }
+
+    const dist = { [startId]: 0 };
+    const prev = {};
+    const unvisited = new Set(nodes.map((n) => n.id));
+    while (unvisited.size > 0) {
+      let u = null;
+      let best = Infinity;
+      for (const id of unvisited) {
+        if ((dist[id] ?? Infinity) < best) {
+          best = dist[id];
+          u = id;
+        }
+      }
+      if (!u || u === goalId) break;
+      unvisited.delete(u);
+      for (const v of adj[u]) {
+        if (!unvisited.has(v)) continue;
+        const nu = byId[u];
+        const nv = byId[v];
+        const alt = dist[u] + Math.hypot(nu.x - nv.x, nu.z - nv.z, nu.y - nv.y);
+        if (alt < (dist[v] ?? Infinity)) {
+          dist[v] = alt;
+          prev[v] = u;
+        }
+      }
+    }
+
+    let step = goalId;
+    while (prev[step] && prev[step] !== startId) {
+      step = prev[step];
+    }
+    const nextNode = byId[step];
+    if (Math.hypot(nextNode.x - fx, nextNode.z - fz) < 0.7 && prev[step] === startId) {
+      return { x: px, y: py, z: pz };
+    }
+    return { x: nextNode.x, y: nextNode.y, z: nextNode.z };
+  }
+
   _updatePuppetChase(dt, mansionBaseX, playerLx, playerLz, playerIsMoving, playerWantsRun) {
     const fg = this.world.weepingFigureGroup;
     if (!fg) return;
 
-    // Record breadcrumb path so the puppet follows Sneha cleanly through doorways & stairs
-    const lastCrumb = this.playerBreadcrumbs[this.playerBreadcrumbs.length - 1];
-    if (
-      !lastCrumb ||
-      Math.hypot(playerLx - lastCrumb.x, playerLz - lastCrumb.z) >= 0.55 ||
-      Math.abs(this.interiorFloorY - lastCrumb.y) >= 0.3
-    ) {
-      this.playerBreadcrumbs.push({ x: playerLx, y: this.interiorFloorY, z: playerLz });
-      if (this.playerBreadcrumbs.length > 160) {
-        this.playerBreadcrumbs.shift();
-      }
-    }
-
     const artRatio = Math.min(5, this.collectedArtifacts.size) / 5;
-    const baseSpeed = 0.92 + artRatio * (1.38 - 0.92);
-    const slowSpeed = 1.25 + artRatio * (1.78 - 1.25);
-    const baseCadence = 3.6 + artRatio * (4.8 - 3.6);
-    const slowCadence = 5.2 + artRatio * (6.8 - 5.2);
+    const baseSpeed = 1.12 + artRatio * (1.62 - 1.12);
+    const slowSpeed = 1.48 + artRatio * (2.02 - 1.48);
+    const baseCadence = 4.0 + artRatio * (5.4 - 4.0);
+    const slowCadence = 5.8 + artRatio * (7.4 - 5.8);
 
     const playerSlowed = !this.hideState && (!playerIsMoving || !playerWantsRun);
     const chaseSpeed = playerSlowed ? slowSpeed : baseSpeed;
     this.chaseWalkPhase += dt * (playerSlowed ? slowCadence : baseCadence);
 
-    let target = { x: playerLx, y: this.interiorFloorY, z: playerLz };
-    if (this.playerBreadcrumbs.length > 1) {
-      const nextCrumb = this.playerBreadcrumbs[0];
-      if (Math.hypot(nextCrumb.x - fg.position.x, nextCrumb.z - fg.position.z) < 0.45) {
-        this.playerBreadcrumbs.shift();
+    let target;
+    if (this.hideState) {
+      const patrolSpots = [
+        { x: -3.5, y: 0.92, z: 0.0 },
+        { x: 3.5, y: 0.92, z: 7.5 },
+        { x: -16.0, y: 0.92, z: 0.0 },
+        { x: -10.2, y: 0.92, z: 0.0 },
+        { x: -14.8, y: 4.66, z: 4.2 },
+        { x: -14.8, y: 4.66, z: -4.2 },
+      ];
+      if (this.patrolIndex === undefined) this.patrolIndex = 0;
+      const wp = patrolSpots[this.patrolIndex % patrolSpots.length];
+      if (Math.hypot(wp.x - fg.position.x, wp.z - fg.position.z) < 0.85 && Math.abs(wp.y - fg.position.y) < 1.0) {
+        this.patrolIndex = (this.patrolIndex + 1) % patrolSpots.length;
       }
-      if (this.playerBreadcrumbs.length > 0) {
-        target = this.playerBreadcrumbs[0];
-      }
+      const nextWp = patrolSpots[this.patrolIndex % patrolSpots.length];
+      target = this._getShortestChaseTarget(
+        fg.position.x,
+        fg.position.y,
+        fg.position.z,
+        nextWp.x,
+        nextWp.y,
+        nextWp.z
+      );
+    } else {
+      target = this._getShortestChaseTarget(
+        fg.position.x,
+        fg.position.y,
+        fg.position.z,
+        playerLx,
+        this.interiorFloorY,
+        playerLz
+      );
     }
 
     const dx = target.x - fg.position.x;
@@ -2379,6 +2532,7 @@ class HorrorGame {
     this.playerBreadcrumbs.push({ x: plx, y: this.interiorFloorY, z: plz });
 
     this.chasePhase = 'chasing';
+    this.audio.playCreepyChaseMusic();
     this.deathScreen?.classList.add('hidden');
     this.killSwishOverlay?.classList.add('hidden');
     this.blinkOverlay?.classList.remove('closing', 'closed');

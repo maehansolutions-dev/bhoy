@@ -56,7 +56,7 @@ export class CutscenePlayer {
     const subtitles = [
       { t: 0, text: 'Plot No 6, Mirzapur... Right here on the left.' },
       { t: 2800, text: 'The gate is unlocked. Not a single soul in sight.' },
-      { t: 5600, text: 'Time to park the Vespa and step onto the property.' },
+      { t: 5600, text: 'Time to park the Scooter and step onto the property.' },
     ];
 
     const startTime = performance.now();

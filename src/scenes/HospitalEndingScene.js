@@ -89,21 +89,7 @@ export class HospitalEndingScene {
   _buildHospitalAnimations() {
     const grp = this.hospitalFxGroup;
 
-    // 1. Live animated ECG monitor screen floating subtly over the right-side monitor stand
-    const ecgCanvas = document.createElement('canvas');
-    ecgCanvas.width = 256;
-    ecgCanvas.height = 140;
-    this.ecgCtx = ecgCanvas.getContext('2d');
-    this.ecgTex = new THREE.CanvasTexture(ecgCanvas);
-    const ecgScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.95, 0.52),
-      new THREE.MeshBasicMaterial({ map: this.ecgTex, transparent: true, opacity: 0.88 })
-    );
-    ecgScreen.position.set(2.05, 0.85, 0.15);
-    ecgScreen.rotation.y = -0.22;
-    grp.add(ecgScreen);
-
-    // 2. Live ticking second hand on the wall clock
+    // 1. Live ticking second hand on the wall clock
     const handPivot = new THREE.Group();
     handPivot.position.set(-0.35, 1.55, 0.05);
     const secHand = new THREE.Mesh(
@@ -184,33 +170,7 @@ export class HospitalEndingScene {
       return;
     }
 
-    // 'hospital': lively POV head-turn looking at relatives on left, foot, and right + live ECG + dust motes
-    this.ecgPhase += dt;
-    if (this.ecgCtx && this.ecgTex) {
-      const ctx = this.ecgCtx;
-      ctx.fillStyle = 'rgba(4, 16, 22, 0.92)';
-      ctx.fillRect(0, 0, 256, 140);
-      ctx.strokeStyle = '#22c55e';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      for (let x = 0; x < 256; x += 2) {
-        const phase = ((x / 256) * 2.0 - this.ecgPhase * 0.9) % 1;
-        const p = phase < 0 ? phase + 1 : phase;
-        let y = 84;
-        if (p > 0.42 && p < 0.46) y = 74;
-        else if (p >= 0.46 && p < 0.50) y = 24;
-        else if (p >= 0.50 && p < 0.54) y = 108;
-        else if (p >= 0.54 && p < 0.60) y = 78;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-      ctx.fillStyle = '#4ade80';
-      ctx.font = 'bold 17px monospace';
-      ctx.fillText('HR 78 BPM', 12, 24);
-      this.ecgTex.needsUpdate = true;
-    }
-
+    // 'hospital': lively POV head-turn looking at relatives on left, foot, and right + clock + dust motes
     if (this.clockSecondHand) {
       this.clockSecondHand.rotation.z = -elapsed * ((Math.PI * 2) / 60);
     }

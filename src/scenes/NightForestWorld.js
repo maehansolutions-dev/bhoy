@@ -102,7 +102,7 @@ export class NightForestWorld {
     this._buildGroundAndRoad();
     this._buildPropertyGate();
 
-    this.onProgress(20, 'Loading blue Vespa scooter (scooterblue.glb)...');
+    this.onProgress(20, 'Loading blue Scooter (scooterblue.glb)...');
     const scooterGltf = await this.loader.loadAsync('/objects/scooterblue.glb');
     this._setupScooter(scooterGltf.scene);
 
@@ -4452,9 +4452,14 @@ export class NightForestWorld {
       }
     }
 
-    // Ground floor (also prevents dropping through when walking off the stair edge at low height)
+    // Only hold elevated floor height when still over the upper gallery or stair footprint
     if (currentFloorY > groundY + 1.25) {
-      return currentFloorY;
+      const overStairs =
+        (lx >= -14.6 && lx <= -10.1 && Math.abs(lz) <= 1.45) ||
+        (lx >= -16.2 && lx <= -14.4 && Math.abs(lz) <= 3.45);
+      if (overStairs || currentFloorY >= 4.45) {
+        return currentFloorY;
+      }
     }
     return groundY;
   }

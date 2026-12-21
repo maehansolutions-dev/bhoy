@@ -60,6 +60,11 @@ export class AudioManager {
     this.whisperAudio.volume = 0.92;
     this.whisperAudio.preload = 'auto';
 
+    this.creepyMusicAudio = new Audio('/sounds/Creepy Music.mpeg');
+    this.creepyMusicAudio.loop = true;
+    this.creepyMusicAudio.volume = 0.55;
+    this.creepyMusicAudio.preload = 'auto';
+
     this.pianoStrumAudio = new Audio('/sounds/pianostrum.mpeg');
     this.pianoStrumAudio.volume = 0.95;
     this.pianoStrumAudio.preload = 'auto';
@@ -465,6 +470,21 @@ export class AudioManager {
     this.updateDollWalk(false);
     this.stopFootsteps();
     this.stopWhisper();
+    this.stopCreepyChaseMusic();
+  }
+
+  playCreepyChaseMusic() {
+    this.creepyMusicAudio.volume = 0.55;
+    if (this.creepyMusicAudio.paused) {
+      this.creepyMusicAudio.currentTime = 0;
+      this.creepyMusicAudio.play().catch((err) => console.warn('Creepy chase music failed:', err));
+    }
+  }
+
+  stopCreepyChaseMusic() {
+    if (!this.creepyMusicAudio.paused) {
+      this.creepyMusicAudio.pause();
+    }
   }
 
   playWhisper() {
