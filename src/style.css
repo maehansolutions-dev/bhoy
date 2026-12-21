@@ -1121,6 +1121,57 @@ body,
   display: none;
 }
 
+.dream-gif-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dream-gif-overlay.hidden {
+  display: none;
+}
+
+.dream-gif-img {
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+}
+
+.ending-the-end {
+  position: fixed;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 96;
+  font-size: clamp(2.6rem, 7vw, 4.8rem);
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: #f8fafc;
+  text-shadow: 0 0 28px rgba(0, 0, 0, 0.95), 0 0 42px rgba(220, 38, 38, 0.65);
+  animation: theEndFloat 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.ending-the-end.hidden {
+  display: none;
+}
+
+@keyframes theEndFloat {
+  0%,
+  100% {
+    transform: translate(-50%, 0px);
+  }
+  50% {
+    transform: translate(-50%, -10px);
+  }
+}
+
 /* ==================== CROWBAR PRY DOOR OVERLAY ==================== */
 .crowbar-pry-overlay {
   position: fixed;

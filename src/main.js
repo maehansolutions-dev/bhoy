@@ -107,6 +107,8 @@ class HorrorGame {
     this.endingHudOverlay = document.getElementById('ending-hud-overlay');
     this.endingSubtitle = document.getElementById('ending-subtitle');
     this.endingActions = document.getElementById('ending-actions');
+    this.dreamGifOverlay = document.getElementById('dream-gif-overlay');
+    this.endingTheEnd = document.getElementById('ending-the-end');
     this.victoryPlayAgainBtn = document.getElementById('victory-play-again-btn');
     this.hasCrowbar = false;
     this.isPryingDoor = false;
@@ -1999,8 +2001,19 @@ class HorrorGame {
         if (this.endingSubtitle) {
           this.endingSubtitle.textContent = 'Your family is beside you. You survived Plot No 6.';
         }
-      } else if (cs.subStage === 'hospital' && cs.timer >= 3.2) {
+      } else if (cs.subStage === 'hospital' && cs.timer >= 4.2) {
+        cs.subStage = 'dream_black';
+        cs.timer = 0;
+        this.blinkOverlay?.classList.add('closing', 'closed');
+        if (this.endingSubtitle) this.endingSubtitle.textContent = '';
+      } else if (cs.subStage === 'dream_black' && cs.timer >= 1.8) {
+        cs.subStage = 'dream_gif';
+        cs.timer = 0;
+        this.dreamGifOverlay?.classList.remove('hidden');
+        this.blinkOverlay?.classList.remove('closing', 'closed');
+      } else if (cs.subStage === 'dream_gif' && cs.timer >= 2.2) {
         cs.subStage = 'done';
+        this.endingTheEnd?.classList.remove('hidden');
         this.endingActions?.classList.remove('hidden');
       }
     }

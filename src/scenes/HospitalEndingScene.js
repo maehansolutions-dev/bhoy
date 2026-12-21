@@ -89,19 +89,7 @@ export class HospitalEndingScene {
   _buildHospitalAnimations() {
     const grp = this.hospitalFxGroup;
 
-    // 1. Live ticking second hand on the wall clock
-    const handPivot = new THREE.Group();
-    handPivot.position.set(-0.35, 1.55, 0.05);
-    const secHand = new THREE.Mesh(
-      new THREE.BoxGeometry(0.015, 0.16, 0.01),
-      new THREE.MeshBasicMaterial({ color: 0xdc2626 })
-    );
-    secHand.position.y = 0.06;
-    handPivot.add(secHand);
-    this.clockSecondHand = handPivot;
-    grp.add(handPivot);
-
-    // 3. Soft sunlit dust motes drifting across the hospital room
+    // Soft sunlit dust motes drifting across the hospital room
     const moteGeo = new THREE.SphereGeometry(0.018, 6, 6);
     for (let i = 0; i < 24; i++) {
       const moteMat = new THREE.MeshBasicMaterial({
@@ -170,11 +158,7 @@ export class HospitalEndingScene {
       return;
     }
 
-    // 'hospital': lively POV head-turn looking at relatives on left, foot, and right + clock + dust motes
-    if (this.clockSecondHand) {
-      this.clockSecondHand.rotation.z = -elapsed * ((Math.PI * 2) / 60);
-    }
-
+    // 'hospital': lively POV head-turn looking at relatives on left, foot, and right + dust motes
     for (const m of this.dustMotes) {
       m.mesh.position.x = m.baseX + Math.sin(elapsed * m.speed + m.phase) * 0.25;
       m.mesh.position.y = m.baseY + Math.cos(elapsed * m.speed * 0.8 + m.phase) * 0.18;
