@@ -2099,7 +2099,15 @@ class HorrorGame {
 
     const fZone = this._getManorZone(fx, fy, fz);
     const pZone = this._getManorZone(px, py, pz);
-    if (fZone === pZone && Math.abs(fy - py) < 1.25) {
+    if (fZone === pZone && fZone !== 'stair_top' && fZone !== 'stair_mid' && Math.abs(fy - py) < 1.25) {
+      return { x: px, y: py, z: pz };
+    }
+    if (
+      fZone === 'stair_mid' &&
+      pZone === 'stair_mid' &&
+      Math.abs(fz) <= 1.35 &&
+      Math.abs(pz) <= 1.35
+    ) {
       return { x: px, y: py, z: pz };
     }
 
@@ -2111,12 +2119,14 @@ class HorrorGame {
       { id: 'upper_door_r_out', x: -4.2, y: topY, z: 4.5, gate: 'upper_1_-4.2' },
       { id: 'upper_door_l_in', x: -10.4, y: topY, z: 6.0, gate: 'upper_1_-10.4' },
       { id: 'upper_door_l_out', x: -10.4, y: topY, z: 4.5, gate: 'upper_1_-10.4' },
-      { id: 'wing_l', x: -14.8, y: topY, z: 4.2 },
-      { id: 'wing_r', x: -14.8, y: topY, z: -4.2 },
+      { id: 'wing_l', x: -15.3, y: topY, z: 4.2 },
+      { id: 'wing_r', x: -15.3, y: topY, z: -4.2 },
+      { id: 'gal_corner_l', x: -17.2, y: topY, z: 4.2 },
+      { id: 'gal_corner_r', x: -17.2, y: topY, z: -4.2 },
       { id: 'back_gal', x: -17.2, y: topY, z: 0.0 },
-      { id: 'split_l', x: -15.3, y: (midY + topY) * 0.5, z: 2.5 },
-      { id: 'split_r', x: -15.3, y: (midY + topY) * 0.5, z: -2.5 },
-      { id: 'stair_mid', x: -14.6, y: midY, z: 0.0 },
+      { id: 'split_l', x: -15.3, y: (midY + topY) * 0.5, z: 2.4 },
+      { id: 'split_r', x: -15.3, y: (midY + topY) * 0.5, z: -2.4 },
+      { id: 'stair_mid', x: -15.3, y: midY, z: 0.0 },
       { id: 'stair_bot', x: -10.2, y: groundY, z: 0.0 },
       { id: 'hall_w', x: -16.5, y: groundY, z: -2.5 },
       { id: 'hall_mid', x: -9.5, y: groundY, z: 0.0 },
@@ -2143,9 +2153,11 @@ class HorrorGame {
       ['upper_door_r_in', 'upper_door_r_out'],
       ['upper_door_r_out', 'wing_l'],
       ['wing_l', 'split_l'],
-      ['wing_l', 'back_gal'],
+      ['wing_l', 'gal_corner_l'],
+      ['gal_corner_l', 'back_gal'],
       ['wing_r', 'split_r'],
-      ['wing_r', 'back_gal'],
+      ['wing_r', 'gal_corner_r'],
+      ['gal_corner_r', 'back_gal'],
       ['split_l', 'stair_mid'],
       ['split_r', 'stair_mid'],
       ['stair_mid', 'stair_bot'],
@@ -2306,7 +2318,14 @@ class HorrorGame {
       if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
       fg.rotation.y += yawDiff * Math.min(1, dt * 7);
     }
-    fg.position.y += (target.y - fg.position.y) * Math.min(1, dt * 8);
+    const bx = this.world.buildingGroup.position.x;
+    const bz = this.world.buildingGroup.position.z;
+    const floorYAtPuppet = this.world.getInteriorFloorY(
+      bx + fg.position.x,
+      bz + fg.position.z,
+      fg.position.y
+    );
+    fg.position.y += (floorYAtPuppet - fg.position.y) * Math.min(1, dt * 14);
 
     this.world.setWeepingFigurePose(1, this.chaseWalkPhase);
     if (this.world.weepingFigureLocalPos) {
