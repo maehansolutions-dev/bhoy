@@ -5489,6 +5489,14 @@ export class NightForestWorld {
     return this.crowbarMesh;
   }
 
+  isNearCrowbar(worldX, worldZ, floorY = 0.92) {
+    if (this.crowbarCollected || !this.crowbarMesh || !this.crowbarMesh.visible) return false;
+    if (floorY < 3.5) return false;
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    return Math.hypot(lx - this.crowbarMesh.position.x, lz - this.crowbarMesh.position.z) < 2.6;
+  }
+
   collectCrowbar() {
     if (this.crowbarCollected || !this.crowbarMesh) return false;
     this.crowbarCollected = true;

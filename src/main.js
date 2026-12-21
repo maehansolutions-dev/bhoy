@@ -453,10 +453,24 @@ class HorrorGame {
         this.state !== STATE.ON_FOOT ||
         (!this.world.doorOpened && !this.world.frontDoorLocked) ||
         this.manuscriptOpen ||
-        this.hideState ||
-        !this.hasDiscoveredManuscript3 ||
-        !this.puppetAwakened
+        this.hideState
       ) {
+        return;
+      }
+      // Exception: Crowbar can be collected with C even before reading Manuscript 3 or awakening the puppet
+      if (
+        !this.hasCrowbar &&
+        this.world.isNearCrowbar(this.playerPos.x, this.playerPos.z, this.interiorFloorY)
+      ) {
+        if (this.world.collectCrowbar()) {
+          this.hasCrowbar = true;
+          this.dollNoticeTimer = 5.0;
+          this.dollNoticeMsg =
+            'Picked up the Crowbar! Use [K] inside the Blocked Room to pry open the locked door.';
+        }
+        return;
+      }
+      if (!this.hasDiscoveredManuscript3 || !this.puppetAwakened) {
         return;
       }
       const canCollectDoll = this._hasAllFiveArtifacts() && !this.dollDeliveredToPuja;
@@ -1174,12 +1188,14 @@ class HorrorGame {
         blx < -6.4 &&
         blz >= 5.2 &&
         blz <= 10.8;
+      const nearChandelierDoor =
+        this.interiorFloorY >= 3.5 && Math.hypot(blx - -4.2, blz - 4.4) < 2.6;
       const weepPos = this.world.getWeepingFigureWorldPosition();
       const distToWeep = weepPos
         ? Math.hypot(this.playerPos.x - weepPos.x, this.playerPos.z - weepPos.z)
         : null;
       this.audio.updateBlockedRoomWeeping(
-        this.chasePhase === 'idle' && inBlockedRoom,
+        this.chasePhase === 'idle' && (inBlockedRoom || nearChandelierDoor),
         distToWeep
       );
 
@@ -1411,7 +1427,14 @@ class HorrorGame {
             this.playerPos.z,
             this.interiorFloorY
           );
-          if (openArt && this.hasDiscoveredManuscript3 && this.puppetAwakened) {
+          const nearCrowbar =
+            !this.hasCrowbar &&
+            this.world.isNearCrowbar(this.playerPos.x, this.playerPos.z, this.interiorFloorY);
+          if (nearCrowbar) {
+            this.hudObjective.textContent = 'Press C to collect the crowbar';
+            this.collectBtn?.classList.remove('hidden');
+            this.readBtn?.classList.add('hidden');
+          } else if (openArt && this.hasDiscoveredManuscript3 && this.puppetAwakened) {
             this.hudObjective.textContent = openArt.isSmallDoll
               ? 'Press C to collect the doll'
               : 'Press C to collect the artifact';
@@ -2052,10 +2075,10 @@ class HorrorGame {
     }
 
     const artRatio = Math.min(5, this.collectedArtifacts.size) / 5;
-    const baseSpeed = 0.78 + artRatio * (1.18 - 0.78);
-    const slowSpeed = 1.08 + artRatio * (1.52 - 1.08);
-    const baseCadence = 3.2 + artRatio * (4.2 - 3.2);
-    const slowCadence = 4.6 + artRatio * (6.0 - 4.6);
+    const baseSpeed = 0.92 + artRatio * (1.38 - 0.92);
+    const slowSpeed = 1.25 + artRatio * (1.78 - 1.25);
+    const baseCadence = 3.6 + artRatio * (4.8 - 3.6);
+    const slowCadence = 5.2 + artRatio * (6.8 - 5.2);
 
     const playerSlowed = !this.hideState && (!playerIsMoving || !playerWantsRun);
     const chaseSpeed = playerSlowed ? slowSpeed : baseSpeed;
