@@ -1610,7 +1610,7 @@ export class NightForestWorld {
     });
     this.sconceBulbMat = sconceBulbMat;
 
-    const addUpperSconce = (sx, sz, rotY) => {
+    const addUpperSconce = (sx, sz, rotY, withLight = false) => {
       const sg = new THREE.Group();
       sg.position.set(sx, topY + 2.05, sz);
       sg.rotation.y = rotY;
@@ -1619,10 +1619,12 @@ export class NightForestWorld {
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 8), sconceBulbMat);
       flame.position.set(0, 0.12, 0.1);
       sg.add(flame);
-      const sLight = new THREE.PointLight(0xff9838, 0.22, 6.5, 2.2);
-      sLight.position.set(0, 0.15, 0.25);
-      this.upperSconceLights.push(sLight);
-      sg.add(sLight);
+      if (withLight) {
+        const sLight = new THREE.PointLight(0xff9838, 0.26, 9.5, 2.0);
+        sLight.position.set(0, 0.15, 0.25);
+        this.upperSconceLights.push(sLight);
+        sg.add(sLight);
+      }
       hall.add(sg);
     };
 
@@ -1671,8 +1673,8 @@ export class NightForestWorld {
           isUpper: true,
         });
       }
-      addUpperSconce(-7.3, side * 5.42, rot);
-      addUpperSconce(-1.2, side * 5.42, rot);
+      addUpperSconce(-7.3, side * 5.42, rot, true);
+      addUpperSconce(-1.2, side * 5.42, rot, false);
     }
 
     // Crowbar placed at a random spot on the opposite upper corridor (side = -1, right gallery wing)
@@ -1693,18 +1695,14 @@ export class NightForestWorld {
     this.corridorRedSpotlight = new THREE.SpotLight(0xdc2626, 0, 14, 0.58, 0.65, 1.1);
     this.corridorRedSpotlight.position.set(-7, topY + 3.2, -4.4);
     this.corridorRedSpotlight.target = this.corridorRedTarget;
-    this.corridorRedSpotlight.visible = false;
     hall.add(this.corridorRedSpotlight);
 
     this.corridorSilhouetteGroup = new THREE.Group();
     this.corridorSilhouetteGroup.visible = false;
-    const silFill = new THREE.PointLight(0x991b1b, 0.85, 4.2, 1.6);
-    silFill.position.set(0, 1.35, 1.15);
-    this.corridorSilhouetteGroup.add(silFill);
     hall.add(this.corridorSilhouetteGroup);
 
     this.loader
-      .loadAsync('/objects/indian-doll.glb')
+      .loadAsync('/objects/puppet-compressed.glb')
       .then((gltf) => {
         const doll = gltf.scene;
         const box = new THREE.Box3().setFromObject(doll);
@@ -4449,9 +4447,6 @@ export class NightForestWorld {
     if (this.interiorGroup) {
       this.interiorGroup.visible = this.doorOpened || this.frontDoorLocked || isInside;
     }
-    if (this.headlight) this.headlight.visible = !isInside;
-    if (this.headlightSpill) this.headlightSpill.visible = !isInside;
-    if (this.porchLight) this.porchLight.visible = !isInside;
   }
 
   getInteriorFloorY(worldX, worldZ, currentFloorY = 0.92) {
@@ -5353,17 +5348,10 @@ export class NightForestWorld {
 
     // Dim & flicker the First-Floor upper gallery sconces just like the lower level
     if (this.corridorBlackoutActive) {
-      if (this.chandLight) {
-        this.chandLight.intensity = 0;
-        this.chandLight.visible = false;
-      }
-      for (const sl of this.upperSconceLights) {
-        sl.intensity = 0;
-        sl.visible = false;
-      }
+      if (this.chandLight) this.chandLight.intensity = 0;
+      for (const sl of this.upperSconceLights) sl.intensity = 0;
       if (this.sconceBulbMat) this.sconceBulbMat.emissiveIntensity = 0;
     } else {
-      if (this.chandLight && !this.chandBroken) this.chandLight.visible = true;
       const uWave =
         Math.sin(elapsedSec * 9.1 + 2.2) * 0.3 +
         Math.sin(elapsedSec * 24.3 + 1.1) * 0.22;
@@ -5372,8 +5360,7 @@ export class NightForestWorld {
       const uFactor = Math.max(0.04, (0.82 + uWave) * uDip);
 
       for (const sl of this.upperSconceLights) {
-        sl.visible = true;
-        sl.intensity = 0.22 * uFactor;
+        sl.intensity = 0.26 * uFactor;
       }
       if (this.sconceBulbMat) {
         this.sconceBulbMat.emissiveIntensity = 0.32 * uFactor;
@@ -5400,7 +5387,6 @@ export class NightForestWorld {
 
     // Inner upper room (Blocked Room) hanging bulb: dim eerie glow with slow flicker after 5s
     if (this.upperInnerLight && this.upperInnerBulbMat) {
-      this.upperInnerLight.visible = this.upperInnerLightOn;
       if (!this.upperInnerLightOn) {
         this.upperInnerLight.intensity = 0;
         this.upperInnerBulbMat.emissiveIntensity = 0;
@@ -5558,7 +5544,6 @@ export class NightForestWorld {
       this.corridorRedTarget.position.set(lx, floorY, lz);
       this.corridorRedSpotlight.position.set(lx, floorY + 3.1, lz);
       this.corridorRedSpotlight.intensity = 10.5;
-      this.corridorRedSpotlight.visible = true;
     }
     if (this.corridorSilhouetteGroup) {
       const dollX = lx > -7.0 ? lx - 4.2 : lx + 4.2;
@@ -5572,7 +5557,6 @@ export class NightForestWorld {
     this.corridorBlackoutActive = false;
     if (this.corridorRedSpotlight) {
       this.corridorRedSpotlight.intensity = 0;
-      this.corridorRedSpotlight.visible = false;
     }
     if (this.corridorSilhouetteGroup) {
       this.corridorSilhouetteGroup.visible = false;
@@ -5711,7 +5695,6 @@ export class NightForestWorld {
   setFlashlightEnabled(enabled) {
     if (this.flashlight) {
       this.flashlight.intensity = enabled ? 11 : 0;
-      this.flashlight.visible = Boolean(enabled);
     }
   }
 }
