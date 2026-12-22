@@ -487,10 +487,12 @@ export class AudioManager {
     }
   }
 
-  playWhisper() {
-    this.whisperAudio.volume = 0.92;
-    this.whisperAudio.currentTime = 0;
-    this.whisperAudio.play().catch((err) => console.warn('Whisper play failed:', err));
+  playWhisper(volume = 0.92) {
+    this.whisperAudio.volume = Math.max(0, Math.min(1, volume));
+    if (this.whisperAudio.paused || volume >= 0.8) {
+      this.whisperAudio.currentTime = 0;
+      this.whisperAudio.play().catch((err) => console.warn('Whisper play failed:', err));
+    }
   }
 
   stopWhisper() {

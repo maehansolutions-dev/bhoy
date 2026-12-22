@@ -1684,6 +1684,40 @@ export class NightForestWorld {
     this.crowbarMesh.rotation.y = (Math.random() - 0.5) * 1.1;
     hall.add(this.crowbarMesh);
 
+    // Red limelight & doll silhouette for the 5-6s crowbar corridor hallucination
+    this.corridorBlackoutActive = false;
+    this.corridorRedTarget = new THREE.Object3D();
+    this.corridorRedTarget.position.set(-7, topY, -4.4);
+    hall.add(this.corridorRedTarget);
+
+    this.corridorRedSpotlight = new THREE.SpotLight(0xdc2626, 0, 14, 0.58, 0.65, 1.1);
+    this.corridorRedSpotlight.position.set(-7, topY + 3.2, -4.4);
+    this.corridorRedSpotlight.target = this.corridorRedTarget;
+    this.corridorRedSpotlight.visible = false;
+    hall.add(this.corridorRedSpotlight);
+
+    this.corridorSilhouetteGroup = new THREE.Group();
+    this.corridorSilhouetteGroup.visible = false;
+    const silFill = new THREE.PointLight(0x991b1b, 0.85, 4.2, 1.6);
+    silFill.position.set(0, 1.35, 1.15);
+    this.corridorSilhouetteGroup.add(silFill);
+    hall.add(this.corridorSilhouetteGroup);
+
+    this.loader
+      .loadAsync('/objects/indian-doll.glb')
+      .then((gltf) => {
+        const doll = gltf.scene;
+        const box = new THREE.Box3().setFromObject(doll);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const scale = 1.52 / Math.max(0.01, size.y);
+        doll.scale.setScalar(scale);
+        const scaledBox = new THREE.Box3().setFromObject(doll);
+        doll.position.y = -scaledBox.min.y;
+        this.corridorSilhouetteGroup.add(doll);
+      })
+      .catch(() => {});
+
     // Mounted Stuffed Stag Head Trophy on the upper left gallery wall between the two doors (above the sconce)
     const stagCanvas = document.createElement('canvas');
     stagCanvas.width = 512;
@@ -4415,6 +4449,9 @@ export class NightForestWorld {
     if (this.interiorGroup) {
       this.interiorGroup.visible = this.doorOpened || this.frontDoorLocked || isInside;
     }
+    if (this.headlight) this.headlight.visible = !isInside;
+    if (this.headlightSpill) this.headlightSpill.visible = !isInside;
+    if (this.porchLight) this.porchLight.visible = !isInside;
   }
 
   getInteriorFloorY(worldX, worldZ, currentFloorY = 0.92) {
@@ -5315,18 +5352,32 @@ export class NightForestWorld {
     }
 
     // Dim & flicker the First-Floor upper gallery sconces just like the lower level
-    const uWave =
-      Math.sin(elapsedSec * 9.1 + 2.2) * 0.3 +
-      Math.sin(elapsedSec * 24.3 + 1.1) * 0.22;
-    const uDipTrigger = Math.sin(elapsedSec * 3.1 + 0.8) * Math.sin(elapsedSec * 6.3);
-    const uDip = uDipTrigger > 0.62 ? 0.06 : uDipTrigger > 0.35 ? 0.32 : 1.0;
-    const uFactor = Math.max(0.04, (0.82 + uWave) * uDip);
+    if (this.corridorBlackoutActive) {
+      if (this.chandLight) {
+        this.chandLight.intensity = 0;
+        this.chandLight.visible = false;
+      }
+      for (const sl of this.upperSconceLights) {
+        sl.intensity = 0;
+        sl.visible = false;
+      }
+      if (this.sconceBulbMat) this.sconceBulbMat.emissiveIntensity = 0;
+    } else {
+      if (this.chandLight && !this.chandBroken) this.chandLight.visible = true;
+      const uWave =
+        Math.sin(elapsedSec * 9.1 + 2.2) * 0.3 +
+        Math.sin(elapsedSec * 24.3 + 1.1) * 0.22;
+      const uDipTrigger = Math.sin(elapsedSec * 3.1 + 0.8) * Math.sin(elapsedSec * 6.3);
+      const uDip = uDipTrigger > 0.62 ? 0.06 : uDipTrigger > 0.35 ? 0.32 : 1.0;
+      const uFactor = Math.max(0.04, (0.82 + uWave) * uDip);
 
-    for (const sl of this.upperSconceLights) {
-      sl.intensity = 0.22 * uFactor;
-    }
-    if (this.sconceBulbMat) {
-      this.sconceBulbMat.emissiveIntensity = 0.32 * uFactor;
+      for (const sl of this.upperSconceLights) {
+        sl.visible = true;
+        sl.intensity = 0.22 * uFactor;
+      }
+      if (this.sconceBulbMat) {
+        this.sconceBulbMat.emissiveIntensity = 0.32 * uFactor;
+      }
     }
 
     // Independent spooky flicker for the two kitchen pendant lanterns
@@ -5349,6 +5400,7 @@ export class NightForestWorld {
 
     // Inner upper room (Blocked Room) hanging bulb: dim eerie glow with slow flicker after 5s
     if (this.upperInnerLight && this.upperInnerBulbMat) {
+      this.upperInnerLight.visible = this.upperInnerLightOn;
       if (!this.upperInnerLightOn) {
         this.upperInnerLight.intensity = 0;
         this.upperInnerBulbMat.emissiveIntensity = 0;
@@ -5494,6 +5546,39 @@ export class NightForestWorld {
     return this.crowbarMesh;
   }
 
+  getCrowbarLocalX() {
+    return this.crowbarMesh ? this.crowbarMesh.position.x : -7.0;
+  }
+
+  startCorridorDollLimelight(worldX, worldZ, floorY) {
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    this.corridorBlackoutActive = true;
+    if (this.corridorRedSpotlight && this.corridorRedTarget) {
+      this.corridorRedTarget.position.set(lx, floorY, lz);
+      this.corridorRedSpotlight.position.set(lx, floorY + 3.1, lz);
+      this.corridorRedSpotlight.intensity = 10.5;
+      this.corridorRedSpotlight.visible = true;
+    }
+    if (this.corridorSilhouetteGroup) {
+      const dollX = lx > -7.0 ? lx - 4.2 : lx + 4.2;
+      this.corridorSilhouetteGroup.position.set(dollX, floorY, -4.4);
+      this.corridorSilhouetteGroup.rotation.y = Math.atan2(lx - dollX, lz - -4.4);
+      this.corridorSilhouetteGroup.visible = true;
+    }
+  }
+
+  stopCorridorDollLimelight() {
+    this.corridorBlackoutActive = false;
+    if (this.corridorRedSpotlight) {
+      this.corridorRedSpotlight.intensity = 0;
+      this.corridorRedSpotlight.visible = false;
+    }
+    if (this.corridorSilhouetteGroup) {
+      this.corridorSilhouetteGroup.visible = false;
+    }
+  }
+
   isNearCrowbar(worldX, worldZ, floorY = 0.92) {
     if (this.crowbarCollected || !this.crowbarMesh || !this.crowbarMesh.visible) return false;
     if (floorY < 3.5) return false;
@@ -5626,6 +5711,7 @@ export class NightForestWorld {
   setFlashlightEnabled(enabled) {
     if (this.flashlight) {
       this.flashlight.intensity = enabled ? 11 : 0;
+      this.flashlight.visible = Boolean(enabled);
     }
   }
 }

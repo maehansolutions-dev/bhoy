@@ -49,6 +49,7 @@ class HorrorGame {
     this.manuscriptOverlay = document.getElementById('manuscript-overlay');
     this.manuscriptImg = document.getElementById('manuscript-img');
     this.blinkOverlay = document.getElementById('blink-overlay');
+    this.glitchFlashOverlay = document.getElementById('glitch-flash-overlay');
     this.killSwishOverlay = document.getElementById('kill-swish-overlay');
     this.deathScreen = document.getElementById('death-screen');
     this.respawnBtn = document.getElementById('respawn-btn');
@@ -60,6 +61,10 @@ class HorrorGame {
     this.manuscriptOpen = false;
     this.studyPortraitBlinkState = 'idle';
     this.studyPortraitWatchTimer = 0;
+    this.portraitWhisperActive = false;
+    this.crowbarGlitchTriggered = false;
+    this.crowbarGlitchTimer = 0;
+    this.savedFlashlightBeforeGlitch = true;
     this.dollHauntStage = 0;
     this.hallExitX = null;
     this.blockedRoomStayTimer = 0;
@@ -128,7 +133,7 @@ class HorrorGame {
 
     // Three.js core
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -1188,6 +1193,35 @@ class HorrorGame {
 
       const blx = this.playerPos.x - mansionBaseX;
       const blz = this.playerPos.z - MANSION_Z;
+      if (
+        !this.crowbarGlitchTriggered &&
+        this.interiorFloorY >= 4.45 &&
+        blz <= -3.3 &&
+        Math.abs(blx - this.world.getCrowbarLocalX()) < 2.4
+      ) {
+        this.crowbarGlitchTriggered = true;
+        this.crowbarGlitchTimer = 5.5;
+        this.savedFlashlightBeforeGlitch = this.flashlightOn;
+        this.world.setFlashlightEnabled(false);
+        this.audio.playCupboardThud();
+        this.world.startCorridorDollLimelight(this.playerPos.x, this.playerPos.z, this.interiorFloorY);
+        if (this.glitchFlashOverlay) {
+          this.glitchFlashOverlay.classList.remove('hidden');
+          setTimeout(() => this.glitchFlashOverlay?.classList.add('hidden'), 380);
+        }
+      }
+      if (this.crowbarGlitchTimer > 0) {
+        this.crowbarGlitchTimer -= dt;
+        if (this.crowbarGlitchTimer <= 0) {
+          this.crowbarGlitchTimer = 0;
+          this.world.stopCorridorDollLimelight();
+          this.world.setFlashlightEnabled(this.savedFlashlightBeforeGlitch ?? this.flashlightOn);
+          if (this.glitchFlashOverlay) {
+            this.glitchFlashOverlay.classList.remove('hidden');
+            setTimeout(() => this.glitchFlashOverlay?.classList.add('hidden'), 380);
+          }
+        }
+      }
       const inBlockedRoom =
         this.interiorFloorY >= 3.5 &&
         this.world.isRoomOpen('upper_inner_right') &&
@@ -1256,6 +1290,17 @@ class HorrorGame {
           }
         } else {
           this.studyPortraitWatchTimer = Math.max(0, this.studyPortraitWatchTimer - dt * 0.5);
+        }
+      } else if (this.portraitWhisperActive && this.chasePhase !== 'caught') {
+        const slx = this.playerPos.x - mansionBaseX;
+        const slz = this.playerPos.z - MANSION_Z;
+        const nearPortrait =
+          this.interiorFloorY < 3.5 &&
+          slz < -5.2 &&
+          Math.hypot(slx - -13.5, slz - -10.8) < 3.8;
+        if (!nearPortrait) {
+          this.portraitWhisperActive = false;
+          this.audio.stopWhisper();
         }
       }
 
@@ -2414,8 +2459,11 @@ class HorrorGame {
       floorY: this.interiorFloorY,
       yaw: this.playerYaw,
     };
+    this.portraitWhisperActive = false;
+    this.crowbarGlitchTimer = 0;
+    this.world.stopCorridorDollLimelight();
     this.audio.stopAllChaseAudio();
-    this.audio.playWhisper();
+    this.audio.playWhisper(0.92);
     if (document.pointerLockElement) {
       document.exitPointerLock?.();
     }
@@ -2539,6 +2587,10 @@ class HorrorGame {
   }
 
   _restartFromManorEntrance() {
+    this.portraitWhisperActive = false;
+    this.crowbarGlitchTriggered = false;
+    this.crowbarGlitchTimer = 0;
+    this.world.stopCorridorDollLimelight();
     this.audio.stopAllChaseAudio();
     this.audio.setInsideMansion(false);
     this.chasePhase = 'idle';
@@ -2623,6 +2675,8 @@ class HorrorGame {
   _triggerEyeBlinkPortraitSwap() {
     if (this.studyPortraitBlinkState !== 'idle') return;
     this.studyPortraitBlinkState = 'blinking';
+    this.portraitWhisperActive = true;
+    this.audio.playWhisper(0.26);
     if (!this.blinkOverlay) {
       this.world.swapStudyDollPortraitToHorror();
       this.studyPortraitBlinkState = 'done';

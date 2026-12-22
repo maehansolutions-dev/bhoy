@@ -1172,6 +1172,44 @@ body,
   }
 }
 
+.glitch-flash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 78;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(220, 38, 38, 0.32) 0px,
+    rgba(0, 0, 0, 0.75) 3px,
+    rgba(255, 255, 255, 0.2) 5px,
+    rgba(0, 0, 0, 0.85) 8px
+  );
+  animation: glitchFlicker 0.38s steps(4, end) forwards;
+}
+
+.glitch-flash-overlay.hidden {
+  display: none;
+}
+
+@keyframes glitchFlicker {
+  0% {
+    opacity: 0.95;
+    transform: translateX(-6px) skewX(3deg);
+  }
+  33% {
+    opacity: 0.45;
+    transform: translateX(8px) skewX(-4deg);
+  }
+  66% {
+    opacity: 0.85;
+    transform: translateX(-4px) scaleY(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+
 /* ==================== CROWBAR PRY DOOR OVERLAY ==================== */
 .crowbar-pry-overlay {
   position: fixed;
