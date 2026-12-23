@@ -2287,13 +2287,15 @@ class HorrorGame {
     const nearestNode = (x, y, z) => {
       let best = null;
       let bestD = Infinity;
+      const curZone = this._getManorZone(x, y, z);
       for (const n of nodes) {
         if (!isOpen(n)) continue;
         if (Math.abs(n.y - y) > 1.8) continue;
-        // Prefer nodes in the same zone so we don't pick a node through a wall
+        const horiz = Math.hypot(x - n.x, z - n.z);
+        // No zone penalty when standing right on a doorway/threshold node
         const nZone = this._getManorZone(n.x, n.y, n.z);
-        const zonePenalty = nZone === this._getManorZone(x, y, z) ? 0 : 12;
-        const d = Math.hypot(x - n.x, z - n.z) + Math.abs(y - n.y) * 1.5 + zonePenalty;
+        const zonePenalty = nZone === curZone || horiz < 0.95 ? 0 : 12;
+        const d = horiz + Math.abs(y - n.y) * 1.5 + zonePenalty;
         if (d < bestD) {
           bestD = d;
           best = n.id;
