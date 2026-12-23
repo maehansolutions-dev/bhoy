@@ -4039,11 +4039,12 @@ export class NightForestWorld {
 
         const keyMesh = this._createKeyMesh(keyId === 'silver' ? 0xd8dee9 : 0xf5c542);
         const spot = extraShelfSpots[sIdx];
-        const kx = spot.x + Math.cos(spot.rotY) * 0.28;
-        const kz = spot.z - Math.sin(spot.rotY) * 0.28;
+        // Place on the wooden shelf top right in front of the kalash (-Z in shelf-local space)
+        const kx = spot.x - Math.sin(spot.rotY) * 0.19;
+        const kz = spot.z - Math.cos(spot.rotY) * 0.19;
         const ky = spot.y + 1.275;
         keyMesh.position.set(kx, ky, kz);
-        keyMesh.rotation.y = spot.rotY + 0.35;
+        keyMesh.rotation.y = spot.rotY;
         hall.add(keyMesh);
         this.ritualKeys.push({
           id: keyId,
@@ -4577,16 +4578,14 @@ export class NightForestWorld {
   relocateKeysRandomly() {
     if (!this.ritualKeys || this.ritualKeys.length === 0) return;
     const fy = this.studyFloorY ?? 0.92;
-    const topY = fy + 3.74;
+    // ONLY on beds, study tables, grand piano, and kitchen counters — nowhere else
     const surfaceSpots = [
-      { x: -13.6, y: fy + 0.84, z: -9.5 },   // Study table
-      { x: -5.5, y: fy + 0.58, z: 9.2 },     // Room 1 child's bed
-      { x: -11.5, y: fy + 0.66, z: 9.2 },    // Room 2 master bed
-      { x: -4.2, y: fy + 1.12, z: 6.4 },     // Room 1 library shelf
+      { x: -13.6, y: fy + 0.84, z: -9.5 },   // Study room table
+      { x: -4.45, y: fy + 0.62, z: 9.75 },   // Room 1 bed
+      { x: -13.6, y: fy + 0.68, z: 9.2 },    // Room 2 king bed
       { x: 4.8, y: fy + 0.94, z: 10.6 },     // Kitchen counter
+      { x: 3.6, y: fy + 0.94, z: 8.6 },      // Kitchen island counter
       { x: -13.1, y: fy + 1.02, z: 3.1 },    // Grand piano top
-      { x: -1.5, y: topY + 0.02, z: -4.4 },  // Upper right wing end
-      { x: -17.8, y: topY + 0.02, z: 0.2 },  // Upper back gallery
     ];
     // Shuffle surface spots so silver & gold keys land on distinct surfaces
     for (let i = surfaceSpots.length - 1; i > 0; i--) {
