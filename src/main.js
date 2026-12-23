@@ -1069,7 +1069,8 @@ class HorrorGame {
       this.world.frontDoorLocked ||
       (this.world.doorOpened &&
         this.world.doorAnimProgress >= 0.25 &&
-        this.playerPos.x < mansionBaseX + 7.0);
+        (this.playerPos.x < mansionBaseX + 7.0 ||
+          (this.playerPos.z > MANSION_Z + 5.2 && this.playerPos.x < mansionBaseX + 7.5)));
 
     this.world.setInteriorMode(insideManor);
     this.audio.setInsideMansion(insideManor);
@@ -1098,8 +1099,9 @@ class HorrorGame {
         minX = mansionBaseX - 16.05;
         maxX = onSplitArms ? mansionBaseX - 14.55 : mansionBaseX - 9.8;
       } else if (lz > 5.2 && lx > 0) {
-        // Inside Colonial Kitchen
+        // Inside Colonial Kitchen (x: +0.2 to +7.2)
         minX = mansionBaseX + 0.6;
+        maxX = mansionBaseX + 6.65;
       } else if (lz > 5.2 && lx > -7.7 && lx < -3.2) {
         // Inside Room 1 (Child's Bedroom)
         minX = mansionBaseX - 7.1;
@@ -1120,7 +1122,7 @@ class HorrorGame {
         minX = mansionBaseX - 22.8;
       } else {
         minX = mansionBaseX - 18.2;
-        if (this.world.frontDoorLocked) {
+        if (this.world.frontDoorLocked || Math.abs(lz) >= 1.55) {
           maxX = mansionBaseX + 4.35;
         }
       }
