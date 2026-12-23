@@ -74,6 +74,7 @@ class HorrorGame {
     this.chaseWalkPhase = 0;
     this.playerBreadcrumbs = [];
     this.collectedArtifacts = new Set();
+    this.collectedKeys = new Set();
     this.dollHiddenInManor = false;
     this.dollDeliveryTimer = 0;
     this.dollDeliveredToPuja = false;
@@ -357,7 +358,19 @@ class HorrorGame {
         this.interiorFloorY
       );
       if (shelf) {
-        this.world.toggleShelfDrawer(shelf, drawerIndex);
+        const res = this.world.toggleShelfDrawer(shelf, drawerIndex, (keyId) =>
+          this.collectedKeys.has(keyId)
+        );
+        if (res?.locked) {
+          const label = res.requiredKey === 'silver' ? 'Silver Key' : 'Gold Key';
+          this.dollNoticeTimer = 3.5;
+          this.dollNoticeMsg = `Drawer is locked — find the ${label}!`;
+          this.hudObjective.textContent = this.dollNoticeMsg;
+        } else if (res?.unlockedNow) {
+          this.audio.playDoorCreak();
+          this.dollNoticeTimer = 3.0;
+          this.dollNoticeMsg = 'Unlocked the drawer!';
+        }
       }
     };
 
@@ -479,6 +492,18 @@ class HorrorGame {
           this.dollNoticeMsg =
             'Picked up the Crowbar! Use [K] inside the Blocked Room to pry open the locked door.';
         }
+        return;
+      }
+      // Exception 2: Silver / Gold keys can be collected with C
+      const nearKey = this.world.getNearestCollectibleKey(
+        this.playerPos.x,
+        this.playerPos.z,
+        this.interiorFloorY
+      );
+      if (nearKey && this.world.collectRitualKey(nearKey)) {
+        this.collectedKeys.add(nearKey.id);
+        this.dollNoticeTimer = 4.0;
+        this.dollNoticeMsg = `Picked up the ${nearKey.label}!`;
         return;
       }
       if (!this.hasDiscoveredManuscript3 || !this.puppetAwakened) {
@@ -1251,6 +1276,7 @@ class HorrorGame {
             this.puppetAwakened = true;
             this.chaseStandTimer = 0;
             this.audio.updateBlockedRoomWeeping(false);
+            this.world.relocateKeysRandomly();
             this.playerBreadcrumbs = [{ x: blx, y: this.interiorFloorY, z: blz }];
           }
         } else {
@@ -1487,8 +1513,17 @@ class HorrorGame {
           const nearCrowbar =
             !this.hasCrowbar &&
             this.world.isNearCrowbar(this.playerPos.x, this.playerPos.z, this.interiorFloorY);
+          const nearKey = this.world.getNearestCollectibleKey(
+            this.playerPos.x,
+            this.playerPos.z,
+            this.interiorFloorY
+          );
           if (nearCrowbar) {
             this.hudObjective.textContent = 'Press C to collect the crowbar';
+            this.collectBtn?.classList.remove('hidden');
+            this.readBtn?.classList.add('hidden');
+          } else if (nearKey) {
+            this.hudObjective.textContent = `Press C to collect the ${nearKey.label}`;
             this.collectBtn?.classList.remove('hidden');
             this.readBtn?.classList.add('hidden');
           } else if (openArt && this.hasDiscoveredManuscript3 && this.puppetAwakened) {
@@ -2606,6 +2641,8 @@ class HorrorGame {
     this.playerBreadcrumbs = [];
     this.hideState = null;
     this.interiorFloorY = 0.92;
+    this.collectedKeys.clear();
+    this.world.resetRitualKeys();
     this.world.resetWeepingFigure();
 
     this.deathScreen?.classList.add('hidden');

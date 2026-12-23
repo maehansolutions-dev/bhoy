@@ -4013,6 +4013,7 @@ export class NightForestWorld {
     }
 
     const remainingDrawerSlots = [];
+    this.ritualKeys = [];
     extraShelves.forEach((shelfEntry, sIdx) => {
       const chosenDrawerIdx = Math.floor(Math.random() * 3);
       const art = ritualArtifacts[sIdx];
@@ -4026,6 +4027,31 @@ export class NightForestWorld {
           shelf: shelfEntry,
           drawerIndex: chosenDrawerIdx,
           mesh: art.mesh,
+          collected: false,
+        });
+      }
+      // Lock the artifact drawer on the left-wall shelf (sIdx 0 -> Silver Key) and clock-side shelf (sIdx 2 -> Gold Key)
+      if (sIdx === 0 || sIdx === 2) {
+        const keyId = sIdx === 0 ? 'silver' : 'gold';
+        const drawer = shelfEntry.drawers[chosenDrawerIdx];
+        drawer.lockedByKey = keyId;
+        drawer.originalLockedByKey = keyId;
+
+        const keyMesh = this._createKeyMesh(keyId === 'silver' ? 0xd8dee9 : 0xf5c542);
+        const spot = extraShelfSpots[sIdx];
+        const kx = spot.x + Math.cos(spot.rotY) * 0.28;
+        const kz = spot.z - Math.sin(spot.rotY) * 0.28;
+        const ky = spot.y + 1.275;
+        keyMesh.position.set(kx, ky, kz);
+        keyMesh.rotation.y = spot.rotY + 0.35;
+        hall.add(keyMesh);
+        this.ritualKeys.push({
+          id: keyId,
+          label: keyId === 'silver' ? 'Silver Key' : 'Gold Key',
+          mesh: keyMesh,
+          origPos: new THREE.Vector3(kx, ky, kz),
+          origRotY: spot.rotY + 0.35,
+          localPos: new THREE.Vector3(kx, ky, kz),
           collected: false,
         });
       }
@@ -4523,11 +4549,111 @@ export class NightForestWorld {
     return best;
   }
 
-  toggleShelfDrawer(shelf, index) {
+  _createKeyMesh(colorHex) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      metalness: 0.88,
+      roughness: 0.22,
+    });
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 8, 16), mat);
+    bow.rotation.x = Math.PI / 2;
+    bow.position.set(-0.07, 0.01, 0);
+    g.add(bow);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.14, 8), mat);
+    shaft.rotation.z = Math.PI / 2;
+    shaft.position.set(0.03, 0.01, 0);
+    g.add(shaft);
+
+    for (const tx of [0.065, 0.09]) {
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.028), mat);
+      tooth.position.set(tx, 0.01, 0.015);
+      g.add(tooth);
+    }
+    return g;
+  }
+
+  relocateKeysRandomly() {
+    if (!this.ritualKeys || this.ritualKeys.length === 0) return;
+    const fy = this.studyFloorY ?? 0.92;
+    const topY = fy + 3.74;
+    const surfaceSpots = [
+      { x: -13.6, y: fy + 0.84, z: -9.5 },   // Study table
+      { x: -5.5, y: fy + 0.58, z: 9.2 },     // Room 1 child's bed
+      { x: -11.5, y: fy + 0.66, z: 9.2 },    // Room 2 master bed
+      { x: -4.2, y: fy + 1.12, z: 6.4 },     // Room 1 library shelf
+      { x: 4.8, y: fy + 0.94, z: 10.6 },     // Kitchen counter
+      { x: -13.1, y: fy + 1.02, z: 3.1 },    // Grand piano top
+      { x: -1.5, y: topY + 0.02, z: -4.4 },  // Upper right wing end
+      { x: -17.8, y: topY + 0.02, z: 0.2 },  // Upper back gallery
+    ];
+    // Shuffle surface spots so silver & gold keys land on distinct surfaces
+    for (let i = surfaceSpots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [surfaceSpots[i], surfaceSpots[j]] = [surfaceSpots[j], surfaceSpots[i]];
+    }
+    this.ritualKeys.forEach((k, idx) => {
+      if (k.collected) return;
+      const spot = surfaceSpots[idx % surfaceSpots.length];
+      k.mesh.position.set(spot.x, spot.y, spot.z);
+      k.mesh.rotation.y = Math.random() * Math.PI * 2;
+      k.localPos.set(spot.x, spot.y, spot.z);
+    });
+  }
+
+  resetRitualKeys() {
+    for (const k of this.ritualKeys || []) {
+      k.collected = false;
+      k.mesh.visible = true;
+      k.mesh.position.copy(k.origPos);
+      k.mesh.rotation.y = k.origRotY;
+      k.localPos.copy(k.origPos);
+    }
+    for (const s of this.shelfInstances || []) {
+      for (const d of s.drawers || []) {
+        if (d.originalLockedByKey) {
+          d.lockedByKey = d.originalLockedByKey;
+          d.open = false;
+          d.progress = 0;
+        }
+      }
+    }
+  }
+
+  getNearestCollectibleKey(worldX, worldZ, floorY = 0.92) {
+    const lx = worldX - this.buildingGroup.position.x;
+    const lz = worldZ - this.buildingGroup.position.z;
+    for (const k of this.ritualKeys || []) {
+      if (k.collected || !k.mesh.visible) continue;
+      if (Math.abs(k.localPos.y - floorY) > 2.2) continue;
+      if (Math.hypot(lx - k.localPos.x, lz - k.localPos.z) < 2.6) {
+        return k;
+      }
+    }
+    return null;
+  }
+
+  collectRitualKey(keyEntry) {
+    if (!keyEntry || keyEntry.collected) return false;
+    keyEntry.collected = true;
+    keyEntry.mesh.visible = false;
+    return true;
+  }
+
+  toggleShelfDrawer(shelf, index, hasKeyFn = null) {
     const d = shelf?.drawers?.[index];
     if (!d) return null;
+    if (d.lockedByKey) {
+      if (!hasKeyFn || !hasKeyFn(d.lockedByKey)) {
+        return { locked: true, requiredKey: d.lockedByKey };
+      }
+      d.lockedByKey = null;
+      d.open = !d.open;
+      return { locked: false, unlockedNow: true, open: d.open };
+    }
     d.open = !d.open;
-    return d.open;
+    return { locked: false, open: d.open };
   }
 
   getCollectibleArtifactInOpenDrawer(worldX, worldZ, floorY = 0.92) {
