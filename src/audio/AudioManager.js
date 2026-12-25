@@ -65,6 +65,11 @@ export class AudioManager {
     this.creepyMusicAudio.volume = 0.55;
     this.creepyMusicAudio.preload = 'auto';
 
+    this.heartbeatAudio = new Audio('/sounds/heartbeat.mpeg');
+    this.heartbeatAudio.loop = true;
+    this.heartbeatAudio.volume = 0;
+    this.heartbeatAudio.preload = 'auto';
+
     this.pianoStrumAudio = new Audio('/sounds/pianostrum.mpeg');
     this.pianoStrumAudio.volume = 0.95;
     this.pianoStrumAudio.preload = 'auto';
@@ -470,7 +475,23 @@ export class AudioManager {
     this.updateDollWalk(false);
     this.stopFootsteps();
     this.stopWhisper();
+    this.stopHeartbeat();
     this.stopCreepyChaseMusic();
+  }
+
+  playHeartbeat(volume = 0.92) {
+    this.heartbeatAudio.volume = Math.max(0, Math.min(1, volume));
+    if (this.heartbeatAudio.paused) {
+      this.heartbeatAudio.currentTime = 0;
+      this.heartbeatAudio.play().catch((err) => console.warn('Heartbeat play failed:', err));
+    }
+  }
+
+  stopHeartbeat() {
+    this.heartbeatAudio.volume = 0;
+    if (!this.heartbeatAudio.paused) {
+      this.heartbeatAudio.pause();
+    }
   }
 
   playCreepyChaseMusic() {

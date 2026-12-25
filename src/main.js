@@ -1022,6 +1022,7 @@ class HorrorGame {
               this.world.setAlmirahDoorState(spot, 0);
             }
             this.hideState = null;
+            this.audio.stopHeartbeat();
           }
         }
       } else {
@@ -1058,6 +1059,7 @@ class HorrorGame {
       this.openDoorBtn.classList.add('hidden');
       this.hudStance.textContent = 'HIDING';
       if (this.chasePhase === 'chasing' && this.world.weepingFigureGroup) {
+        this.audio.playHeartbeat(0.92);
         const mbx = getRoadCenterX(GATE_Z) + MANSION_OFFSET_X;
         this._updatePuppetChase(dt, mbx, this.playerPos.x - mbx, this.playerPos.z - MANSION_Z, false, false);
       }
@@ -2507,6 +2509,7 @@ class HorrorGame {
     this.world.stopCorridorDollLimelight();
     this.audio.stopAllChaseAudio();
     this.audio.playWhisper(0.92);
+    this.audio.playHeartbeat(0.95);
     if (document.pointerLockElement) {
       document.exitPointerLock?.();
     }
@@ -2615,6 +2618,7 @@ class HorrorGame {
     if (!ca.swishStarted && ca.timer >= 5.2) {
       ca.swishStarted = true;
       this.audio.stopWhisper();
+      this.audio.stopHeartbeat();
       this.killSwishOverlay?.classList.remove('hidden');
       this.audio.playKillSound();
     }
