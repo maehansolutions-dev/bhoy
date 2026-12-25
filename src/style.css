@@ -1249,6 +1249,44 @@ body,
   object-fit: contain;
 }
 
+.intro-logo-cover {
+  width: 100vw;
+  height: 100vh;
+  max-width: 100vw;
+  max-height: 100vh;
+  object-fit: cover;
+}
+
+.loading-dots {
+  font-size: 0.98rem;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+  min-width: 96px;
+}
+
+.loading-dots .dots::after {
+  content: '';
+  display: inline-block;
+  width: 1.4em;
+  text-align: left;
+  animation: loadingDotsAnim 1.2s steps(4, end) infinite;
+}
+
+@keyframes loadingDotsAnim {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+}
+
 @keyframes introLogoFade {
   0% {
     opacity: 0;

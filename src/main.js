@@ -175,9 +175,8 @@ class HorrorGame {
       document.getElementById('skip-cutscene-btn')
     );
 
-    this.world = new NightForestWorld(this.scene, (pct, msg) => {
+    this.world = new NightForestWorld(this.scene, (pct) => {
       this.loadingBarFill.style.width = `${pct}%`;
-      this.loadingStatus.textContent = msg;
     });
     this.hospitalEnding = new HospitalEndingScene();
 
@@ -699,41 +698,45 @@ class HorrorGame {
   }
 
   async _init() {
+    this.state = STATE.INTRO;
+    const showBhoyThenLoad = () => {
+      if (this.introBhoyOverlay) {
+        this.introBhoyOverlay.classList.remove('hidden');
+        setTimeout(() => {
+          this.introBhoyOverlay?.classList.add('hidden');
+          this._startLoadingAndVideo();
+        }, 3500);
+      } else {
+        this._startLoadingAndVideo();
+      }
+    };
+
+    if (this.introLogoOverlay) {
+      this.introLogoOverlay.classList.remove('hidden');
+      setTimeout(() => {
+        this.introLogoOverlay?.classList.add('hidden');
+        showBhoyThenLoad();
+      }, 3500);
+    } else {
+      showBhoyThenLoad();
+    }
+  }
+
+  async _startLoadingAndVideo() {
     try {
+      this.loadingOverlay.classList.add('active');
       await this.world.build();
       this.world.attachFlashlightToCamera(this.camera);
       this.world.setFlashlightEnabled(false);
 
       this.loadingOverlay.classList.remove('active');
-      this.state = STATE.INTRO;
 
-      // Position camera for subtle background preview behind intro
+      // Position camera for subtle background preview behind intro video fade
       this.camera.position.set(0, 1.5, 2.2);
       this.camera.lookAt(0, 1.2, -30);
 
       requestAnimationFrame((t) => this._loop(t));
-
-      const showBhoyThenVideo = () => {
-        if (this.introBhoyOverlay) {
-          this.introBhoyOverlay.classList.remove('hidden');
-          setTimeout(() => {
-            this.introBhoyOverlay?.classList.add('hidden');
-            this._playIntroVideoThenStart();
-          }, 3500);
-        } else {
-          this._playIntroVideoThenStart();
-        }
-      };
-
-      if (this.introLogoOverlay) {
-        this.introLogoOverlay.classList.remove('hidden');
-        setTimeout(() => {
-          this.introLogoOverlay?.classList.add('hidden');
-          showBhoyThenVideo();
-        }, 3500);
-      } else {
-        showBhoyThenVideo();
-      }
+      this._playIntroVideoThenStart();
     } catch (err) {
       console.error(err);
       this.loadingStatus.textContent = `Error loading assets: ${err.message}`;
