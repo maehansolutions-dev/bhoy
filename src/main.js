@@ -33,8 +33,10 @@ class HorrorGame {
     this.loadingStatus = document.getElementById('loading-status');
     this.loadingBarFill = document.getElementById('loading-bar-fill');
 
-    this.introOverlay = document.getElementById('intro-overlay');
-    this.startRideBtn = document.getElementById('start-ride-btn');
+    this.introLogoOverlay = document.getElementById('intro-logo-overlay');
+    this.introVideoOverlay = document.getElementById('intro-video-overlay');
+    this.introVideo = document.getElementById('intro-video');
+    this.skipIntroVideoBtn = document.getElementById('skip-intro-video-btn');
 
     this.hud = document.getElementById('hud');
     this.hudDefaultTop = document.getElementById('hud-default-top');
@@ -215,11 +217,16 @@ class HorrorGame {
       this.hospitalEnding?.resize(window.innerWidth, window.innerHeight);
     });
 
-    this.startRideBtn.addEventListener('click', async () => {
-      await this.audio.unlockAndStartAmbience();
-      this.introOverlay.classList.remove('active');
-      this._enterDrivingPhase();
-    });
+    const unlockOnGesture = () => {
+      this.audio.unlockAndStartAmbience().catch(() => {});
+      if (this.introVideo && !this.introVideo.paused && this.introVideo.muted) {
+        this.introVideo.muted = false;
+      }
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
+    };
+    window.addEventListener('pointerdown', unlockOnGesture);
+    window.addEventListener('keydown', unlockOnGesture);
 
     this.fastForwardBtn.addEventListener('click', () => {
       if (this.state !== STATE.DRIVING) return;
@@ -697,7 +704,6 @@ class HorrorGame {
       this.world.setFlashlightEnabled(false);
 
       this.loadingOverlay.classList.remove('active');
-      this.introOverlay.classList.add('active');
       this.state = STATE.INTRO;
 
       // Position camera for subtle background preview behind intro
@@ -705,10 +711,54 @@ class HorrorGame {
       this.camera.lookAt(0, 1.2, -30);
 
       requestAnimationFrame((t) => this._loop(t));
+
+      if (this.introLogoOverlay) {
+        this.introLogoOverlay.classList.remove('hidden');
+        setTimeout(() => {
+          this.introLogoOverlay?.classList.add('hidden');
+          this._playIntroVideoThenStart();
+        }, 3500);
+      } else {
+        this._playIntroVideoThenStart();
+      }
     } catch (err) {
       console.error(err);
       this.loadingStatus.textContent = `Error loading assets: ${err.message}`;
     }
+  }
+
+  _playIntroVideoThenStart() {
+    if (!this.introVideoOverlay || !this.introVideo) {
+      this._enterDrivingPhase();
+      return;
+    }
+    let finished = false;
+    const finishVideo = () => {
+      if (finished) return;
+      finished = true;
+      this.introVideo.pause();
+      this.introVideoOverlay.classList.add('fading-out');
+      setTimeout(() => {
+        this.introVideoOverlay?.classList.add('hidden');
+        this.introVideoOverlay?.classList.remove('fading-out');
+        this._enterDrivingPhase();
+      }, 900);
+    };
+
+    if (this.skipIntroVideoBtn) {
+      this.skipIntroVideoBtn.onclick = finishVideo;
+    }
+    this.introVideo.onended = finishVideo;
+    this.introVideo.onerror = finishVideo;
+
+    this.introVideoOverlay.classList.remove('hidden', 'fading-out');
+    this.introVideo.currentTime = 0;
+    this.introVideo.muted = false;
+    this.introVideo.play().catch(() => {
+      // Browser autoplay policy fallback: start muted and unmute on first user gesture
+      this.introVideo.muted = true;
+      this.introVideo.play().catch(() => finishVideo());
+    });
   }
 
   _enterDrivingPhase() {

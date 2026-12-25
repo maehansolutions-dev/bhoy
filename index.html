@@ -30,40 +30,15 @@
         </div>
       </div>
 
-      <!-- Intro Phone Call Overlay (2D Realistic Character Sneha) -->
-      <div id="intro-overlay" class="overlay">
-        <div class="intro-container">
-          <div class="sneha-card">
-            <img src="/assets/sneha_portrait.jpg" alt="Detective Sneha" class="sneha-portrait" />
-            <div class="sneha-badge">
-              <span class="badge-label">PRIVATE DETECTIVE</span>
-              <h3>SNEHA SEN</h3>
-              <p class="badge-sub">Murshidabad Case Files</p>
-            </div>
-          </div>
+      <!-- Intro Studio / Game Logo Scene before Intro Video -->
+      <div id="intro-logo-overlay" class="intro-logo-overlay hidden" aria-hidden="true">
+        <img src="/assets/animated-logo.gif" alt="Logo" class="intro-logo-img" />
+      </div>
 
-          <div class="phone-call-panel">
-            <div class="call-header">
-              <span class="pulse-dot"></span>
-              <span class="call-status">INCOMING CALL &mdash; UNKNOWN NUMBER</span>
-            </div>
-            <div class="call-location">Signal Tower: Mirzapur, Murshidabad, West Bengal</div>
-            <div class="dialogue-box" id="intro-dialogue">
-              <p class="caller-line">
-                <em>"Detective Sneha... You think you've solved tough cases. Tonight, we'll see what you're really made of."</em>
-              </p>
-              <p class="caller-line">
-                <em>"Plot No 6, Mirzapur. The old mansion at the end of the forest road. Come alone&mdash;if you dare."</em>
-              </p>
-              <p class="sneha-line">
-                <strong>Sneha:</strong> "Anonymous threats don't scare me. Let's see what's hiding at Plot No 6."
-              </p>
-            </div>
-            <button id="start-ride-btn" class="primary-btn">
-              Accept Challenge &amp; Start Scooter
-            </button>
-          </div>
-        </div>
+      <!-- Intro Story Video Overlay (plays after GIF, fades into Scooter start) -->
+      <div id="intro-video-overlay" class="intro-video-overlay hidden">
+        <video id="intro-video" class="intro-video" src="/assets/A%20forbidden%20Place.mp4" playsinline preload="auto"></video>
+        <button id="skip-intro-video-btn" class="ghost-btn skip-intro-video-btn">Skip Intro &rarr;</button>
       </div>
 
       <!-- Arrival Video / Cutscene Overlay -->
