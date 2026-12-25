@@ -1359,23 +1359,22 @@ export class NightForestWorld {
     hall.add(door2Obj.group);
     this._registerRoomDoor('room2', door2Obj.leafPivot, -9.5, 5.45, 1.6);
 
-    // Vintage puppet girl portrait hanging high on the left wall between Room 1 & Room 2 doors
+    // Vintage puppet girl portrait moved to Study Room above the desk (x = -9.84, z = -9.5)
     const puppetTex = new THREE.TextureLoader().load('/assets/puppet_portrait.jpg');
     const puppetGroup = new THREE.Group();
     const ppFrame = new THREE.Mesh(
-      new THREE.BoxGeometry(2.55, 1.9, 0.08),
+      new THREE.BoxGeometry(2.15, 1.58, 0.08),
       new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.78 })
     );
     puppetGroup.add(ppFrame);
     const ppCanvas = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.35, 1.7),
+      new THREE.PlaneGeometry(1.96, 1.4),
       new THREE.MeshStandardMaterial({ map: puppetTex, roughness: 0.85 })
     );
     ppCanvas.position.z = 0.045;
     puppetGroup.add(ppCanvas);
-    puppetGroup.position.set(-7.5, floorY + 4.55, 5.42);
-    puppetGroup.rotation.y = Math.PI;
-    puppetGroup.rotation.z = -0.022;
+    puppetGroup.position.set(-9.84, floorY + 2.05, -9.5);
+    puppetGroup.rotation.y = -Math.PI / 2;
     hall.add(puppetGroup);
 
     const door3Obj = this._createClosedRoomDoor('Room 3');
@@ -1383,7 +1382,7 @@ export class NightForestWorld {
     hall.add(door3Obj.group);
     this._registerRoomDoor('room3', door3Obj.leafPivot, -13.5, -5.45, -1.6);
 
-    // Vintage sepia family portrait hanging on the right wall beside Room 3 door, slightly high & crooked
+    // Vintage sepia family portrait moved to the empty wall of Master Bedroom (Room 2)
     const portraitTex = new THREE.TextureLoader().load('/assets/family_portrait.jpg');
     const portraitGroup = new THREE.Group();
     const pFrame = new THREE.Mesh(
@@ -1397,8 +1396,9 @@ export class NightForestWorld {
     );
     pCanvas.position.z = 0.045;
     portraitGroup.add(pCanvas);
-    portraitGroup.position.set(-10.5, floorY + 3.05, -5.42);
-    portraitGroup.rotation.z = 0.028;
+    portraitGroup.position.set(-7.65, floorY + 2.1, 8.65);
+    portraitGroup.rotation.y = -Math.PI / 2;
+    portraitGroup.rotation.z = 0.015;
     hall.add(portraitGroup);
 
     const door4Obj = this._createClosedRoomDoor('Room 4');
@@ -3355,12 +3355,7 @@ export class NightForestWorld {
       wb.position.set(-10.02, floorY + 3.05, bz);
       hall.add(wb);
     }
-    for (const [fz, t] of [[-10.1, famTex], [-8.85, pupTex]]) {
-      const wPic = makeFramedArt(0.62, 0.52, t);
-      wPic.rotation.y = -Math.PI / 2;
-      wPic.position.set(-9.84, floorY + 2.05, fz);
-      hall.add(wPic);
-    }
+    // Study room wall above desk now holds the larger puppet_portrait moved from the gallery wall
 
     // 2. Tall Multi-Pane Moonlit Window with Patterned Curtains on the Back Wall (x = -11.5, z = -12.54)
     const stWinGroup = new THREE.Group();

@@ -1237,6 +1237,11 @@ class HorrorGame {
         this.savedFlashlightBeforeGlitch = this.flashlightOn;
         this.world.setFlashlightEnabled(false);
         this.audio.playCupboardThud();
+        const pianoPos = this.world.getPianoWorldPosition();
+        const pianoDist = pianoPos
+          ? Math.hypot(this.playerPos.x - pianoPos.x, this.playerPos.z - pianoPos.z)
+          : null;
+        this.audio.playPianoStrum(pianoDist);
         this.world.startCorridorDollLimelight(this.playerPos.x, this.playerPos.z, this.interiorFloorY);
         if (this.glitchFlashOverlay) {
           this.glitchFlashOverlay.classList.remove('hidden');
