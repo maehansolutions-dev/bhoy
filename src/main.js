@@ -34,6 +34,7 @@ class HorrorGame {
     this.loadingBarFill = document.getElementById('loading-bar-fill');
 
     this.introLogoOverlay = document.getElementById('intro-logo-overlay');
+    this.introBhoyOverlay = document.getElementById('intro-bhoy-overlay');
     this.introVideoOverlay = document.getElementById('intro-video-overlay');
     this.introVideo = document.getElementById('intro-video');
     this.skipIntroVideoBtn = document.getElementById('skip-intro-video-btn');
@@ -712,14 +713,26 @@ class HorrorGame {
 
       requestAnimationFrame((t) => this._loop(t));
 
+      const showBhoyThenVideo = () => {
+        if (this.introBhoyOverlay) {
+          this.introBhoyOverlay.classList.remove('hidden');
+          setTimeout(() => {
+            this.introBhoyOverlay?.classList.add('hidden');
+            this._playIntroVideoThenStart();
+          }, 3500);
+        } else {
+          this._playIntroVideoThenStart();
+        }
+      };
+
       if (this.introLogoOverlay) {
         this.introLogoOverlay.classList.remove('hidden');
         setTimeout(() => {
           this.introLogoOverlay?.classList.add('hidden');
-          this._playIntroVideoThenStart();
+          showBhoyThenVideo();
         }, 3500);
       } else {
-        this._playIntroVideoThenStart();
+        showBhoyThenVideo();
       }
     } catch (err) {
       console.error(err);

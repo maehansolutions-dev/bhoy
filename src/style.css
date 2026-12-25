@@ -1242,8 +1242,10 @@ body,
 }
 
 .intro-logo-img {
-  max-width: min(460px, 78vw);
-  max-height: 70vh;
+  width: 86vw;
+  height: 86vh;
+  max-width: 92vw;
+  max-height: 90vh;
   object-fit: contain;
 }
 
