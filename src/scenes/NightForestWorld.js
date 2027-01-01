@@ -4578,14 +4578,13 @@ export class NightForestWorld {
   relocateKeysRandomly() {
     if (!this.ritualKeys || this.ritualKeys.length === 0) return;
     const fy = this.studyFloorY ?? 0.92;
-    // ONLY on beds, study tables, grand piano, and kitchen counters — nowhere else
+    // ONLY on beds, grand piano top, or bedside tables — nowhere else
     const surfaceSpots = [
-      { x: -13.6, y: fy + 0.84, z: -9.5 },   // Study room table
-      { x: -4.45, y: fy + 0.62, z: 9.75 },   // Room 1 bed
-      { x: -13.6, y: fy + 0.68, z: 9.2 },    // Room 2 king bed
-      { x: 4.8, y: fy + 0.94, z: 10.6 },     // Kitchen counter
-      { x: 3.6, y: fy + 0.94, z: 8.6 },      // Kitchen island counter
-      { x: -13.1, y: fy + 1.02, z: 3.1 },    // Grand piano top
+      { x: -4.45, y: fy + 0.65, z: 9.75 },   // Room 1 bed
+      { x: -13.6, y: fy + 0.72, z: 9.2 },    // Room 2 king bed
+      { x: -13.1, y: fy + 1.04, z: 3.1 },    // Grand piano top
+      { x: -15.0, y: fy + 0.7, z: 10.85 },   // Room 2 bedside table (right)
+      { x: -15.0, y: fy + 0.7, z: 7.55 },    // Room 2 bedside table (left)
     ];
     // Shuffle surface spots so silver & gold keys land on distinct surfaces
     for (let i = surfaceSpots.length - 1; i > 0; i--) {
@@ -4732,12 +4731,10 @@ export class NightForestWorld {
     if (!this.studyDollAnchor) return;
     const fy = this.studyFloorY;
     const topY = fy + 3.74;
-    // Walkable hiding spots across the manor (never at doorpost, never in H spots, never in Puja Room)
+    // Walkable hiding spots across the manor (never in Kitchen, outside, Puja Room, Blocked Room, or H spots)
     const spots = [
       { x: -13.1, y: fy, z: 4.45, rotY: 0.4 },     // Behind Grand Piano
       { x: -17.6, y: fy, z: 4.35, rotY: -0.6 },    // Main Hall back-left corner near urn
-      { x: 5.8, y: fy, z: 11.4, rotY: 2.3 },       // Kitchen far corner
-      { x: 1.3, y: fy, z: 11.6, rotY: 0.2 },       // Kitchen side counter corner
       { x: -3.9, y: fy, z: 6.4, rotY: -2.4 },      // Room 1 near front-right corner
       { x: -9.0, y: fy, z: 11.1, rotY: 2.8 },      // Room 2 beside dresser
       { x: -10.5, y: fy, z: -11.4, rotY: -0.5 },   // Room 3 beside desk/window
