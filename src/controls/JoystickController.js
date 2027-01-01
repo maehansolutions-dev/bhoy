@@ -21,6 +21,8 @@ export class JoystickController {
     this.lookPointerId = null;
     this.lastLookPos = { x: 0, y: 0 };
     this.maxRadius = 42;
+    this.isTouchDevice =
+      window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
 
     this.onToggleLight = null;
     this.onOpenDoor = null;
@@ -130,8 +132,9 @@ export class JoystickController {
       this.runHoldBtn.addEventListener('pointercancel', releaseRun);
     }
 
-    // First-person look: pointer lock + drag fallback
+    // First-person look: pointer lock (desktop) + smooth multi-touch drag (mobile)
     this.canvas.addEventListener('click', () => {
+      if (this.isTouchDevice) return;
       if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
         this.canvas.requestPointerLock();
       }
@@ -146,6 +149,8 @@ export class JoystickController {
 
     this.canvas.addEventListener('pointerdown', (e) => {
       if (document.pointerLockElement === this.canvas) return;
+      if (e.pointerId === this.activePointerId) return;
+      if (e.pointerType === 'touch') e.preventDefault();
       this.lookPointerId = e.pointerId;
       this.lastLookPos = { x: e.clientX, y: e.clientY };
     });
@@ -155,8 +160,9 @@ export class JoystickController {
       const dx = e.clientX - this.lastLookPos.x;
       const dy = e.clientY - this.lastLookPos.y;
       this.lastLookPos = { x: e.clientX, y: e.clientY };
-      this.lookDelta.x += dx * 1.4;
-      this.lookDelta.y += dy * 1.4;
+      const sens = e.pointerType === 'touch' || this.isTouchDevice ? 2.8 : 1.4;
+      this.lookDelta.x += dx * sens;
+      this.lookDelta.y += dy * sens;
     });
 
     const endLook = (e) => {

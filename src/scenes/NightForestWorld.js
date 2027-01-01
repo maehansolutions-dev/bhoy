@@ -19,9 +19,10 @@ export function getRoadCenterX(z) {
 }
 
 export class NightForestWorld {
-  constructor(scene, onProgress) {
+  constructor(scene, onProgress, options = {}) {
     this.scene = scene;
     this.onProgress = onProgress || (() => {});
+    this.isMobile = Boolean(options.isMobile);
     this.loader = new GLTFLoader();
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('/draco/');
@@ -1619,7 +1620,7 @@ export class NightForestWorld {
       const flame = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 8), sconceBulbMat);
       flame.position.set(0, 0.12, 0.1);
       sg.add(flame);
-      if (withLight) {
+      if (withLight && !this.isMobile) {
         const sLight = new THREE.PointLight(0xff9838, 0.26, 9.5, 2.0);
         sLight.position.set(0, 0.15, 0.25);
         this.upperSconceLights.push(sLight);
@@ -2348,10 +2349,12 @@ export class NightForestWorld {
       kBulb.position.set(4.1, ceilingY - 1.88, pz);
       hall.add(kBulb);
 
-      const pendantLight = new THREE.PointLight(0xff9c3b, 0.45, 10, 2.0);
-      pendantLight.position.set(4.1, ceilingY - 1.9, pz);
-      this.kitchenLights.push(pendantLight);
-      hall.add(pendantLight);
+      if (!this.isMobile || pz < 9.5) {
+        const pendantLight = new THREE.PointLight(0xff9c3b, 0.45, 10, 2.0);
+        pendantLight.position.set(4.1, ceilingY - 1.9, pz);
+        this.kitchenLights.push(pendantLight);
+        hall.add(pendantLight);
+      }
     }
 
     this._buildSideRooms(hall, floorY, ceilingY, wallMat, woodMat, glassMat, brassMat);
@@ -3849,10 +3852,12 @@ export class NightForestWorld {
     );
     lFlame.position.y = 1.44;
     lampGroup.add(lFlame);
-    const lampLight = new THREE.PointLight(0xff9430, 0.45, 5.8, 2.0);
-    lampLight.position.y = 1.55;
-    this.pujaLights.push(lampLight);
-    lampGroup.add(lampLight);
+    if (!this.isMobile) {
+      const lampLight = new THREE.PointLight(0xff9430, 0.45, 5.8, 2.0);
+      lampLight.position.y = 1.55;
+      this.pujaLights.push(lampLight);
+      lampGroup.add(lampLight);
+    }
     hall.add(lampGroup);
 
     // Brass Offering Thali with red & white flowers in front of the altar
