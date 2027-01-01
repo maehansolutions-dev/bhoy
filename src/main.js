@@ -135,13 +135,18 @@ class HorrorGame {
     this.pedalHeld = false;
     this.gripHeld = false;
 
-    // Three.js core
+    // Three.js core (mobile-optimized renderer profile)
+    this.isMobile =
+      window.matchMedia?.('(pointer: coarse)').matches ||
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: !this.isMobile,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.15));
+    this.renderer.setPixelRatio(
+      this.isMobile ? 1 : Math.min(window.devicePixelRatio, 1.15)
+    );
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -175,9 +180,13 @@ class HorrorGame {
       document.getElementById('skip-cutscene-btn')
     );
 
-    this.world = new NightForestWorld(this.scene, (pct) => {
-      this.loadingBarFill.style.width = `${pct}%`;
-    });
+    this.world = new NightForestWorld(
+      this.scene,
+      (pct) => {
+        this.loadingBarFill.style.width = `${pct}%`;
+      },
+      { isMobile: this.isMobile }
+    );
     this.hospitalEnding = new HospitalEndingScene();
 
     // Gameplay state
@@ -832,11 +841,13 @@ class HorrorGame {
 
   _enterOnFootPhase() {
     this.state = STATE.ON_FOOT;
-    this.canvas.classList.add('playing-locked');
-    try {
-      this.canvas.requestPointerLock?.();
-    } catch {
-      // Browser may require a user click to lock pointer
+    if (!this.isMobile) {
+      this.canvas.classList.add('playing-locked');
+      try {
+        this.canvas.requestPointerLock?.();
+      } catch {
+        // Browser may require a user click to lock pointer
+      }
     }
 
     // Park the Vespa at the corner where the village road branches left off the main road
