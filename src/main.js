@@ -2326,8 +2326,6 @@ class HorrorGame {
       { id: 'room2', x: -9.5, y: groundY, z: 7.8, gate: 'room2' },
       { id: 'r3_door', x: -13.5, y: groundY, z: -4.6, gate: 'room3' },
       { id: 'room3', x: -13.5, y: groundY, z: -7.8, gate: 'room3' },
-      { id: 'puja_door', x: -17.8, y: groundY, z: -2.5, gate: 'room4' },
-      { id: 'puja', x: -20.5, y: groundY, z: -2.5, gate: 'room4' },
     ];
     const edges = [
       ['blocked', 'upper_inner_door'],
@@ -2360,8 +2358,6 @@ class HorrorGame {
       ['hall_mid', 'r3_door'],
       ['hall_w', 'r3_door'],
       ['r3_door', 'room3'],
-      ['hall_w', 'puja_door'],
-      ['puja_door', 'puja'],
     ];
 
     const isOpen = (n) => !n.gate || this.world.isRoomOpen(n.gate);
@@ -2447,12 +2443,13 @@ class HorrorGame {
     const baseCadence = 3.6 + artRatio * (4.6 - 3.6);
     const slowCadence = 4.6 + artRatio * (5.6 - 4.6);
 
-    const playerSlowed = !this.hideState && (!playerIsMoving || !playerWantsRun);
+    const playerInPuja = this._getManorZone(playerLx, this.interiorFloorY, playerLz) === 'puja';
+    const playerSlowed = !this.hideState && !playerInPuja && (!playerIsMoving || !playerWantsRun);
     const chaseSpeed = playerSlowed ? slowSpeed : baseSpeed;
     this.chaseWalkPhase += dt * (playerSlowed ? slowCadence : baseCadence);
 
     let target;
-    if (this.hideState) {
+    if (this.hideState || playerInPuja) {
       const patrolSpots = [
         { x: -3.5, y: 0.92, z: 0.0 },
         { x: 3.5, y: 0.92, z: 7.5 },
@@ -2502,6 +2499,9 @@ class HorrorGame {
       const move = Math.min(stepDist, chaseSpeed * dt);
       fg.position.x += (dx / stepDist) * move;
       fg.position.z += (dz / stepDist) * move;
+      if (fg.position.y < 3.5 && fg.position.x < -18.2) {
+        fg.position.x = -18.2;
+      }
       const desiredYaw = Math.atan2(-dx, -dz);
       let yawDiff = ((desiredYaw - fg.rotation.y + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
