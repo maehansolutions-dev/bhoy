@@ -510,12 +510,14 @@ class HorrorGame {
         }
         return;
       }
-      // Exception 2: Silver / Gold keys can be collected with C
-      const nearKey = this.world.getNearestCollectibleKey(
-        this.playerPos.x,
-        this.playerPos.z,
-        this.interiorFloorY
-      );
+      // Silver / Gold keys can be collected with C only after reading the Puja Room manuscript
+      const nearKey = this.hasDiscoveredManuscript3
+        ? this.world.getNearestCollectibleKey(
+            this.playerPos.x,
+            this.playerPos.z,
+            this.interiorFloorY
+          )
+        : null;
       if (nearKey && this.world.collectRitualKey(nearKey)) {
         this.collectedKeys.add(nearKey.id);
         this.dollNoticeTimer = 4.0;
@@ -1599,11 +1601,13 @@ class HorrorGame {
           const nearCrowbar =
             !this.hasCrowbar &&
             this.world.isNearCrowbar(this.playerPos.x, this.playerPos.z, this.interiorFloorY);
-          const nearKey = this.world.getNearestCollectibleKey(
-            this.playerPos.x,
-            this.playerPos.z,
-            this.interiorFloorY
-          );
+          const nearKey = this.hasDiscoveredManuscript3
+            ? this.world.getNearestCollectibleKey(
+                this.playerPos.x,
+                this.playerPos.z,
+                this.interiorFloorY
+              )
+            : null;
           if (nearCrowbar) {
             this.hudObjective.textContent = 'Press C to collect the crowbar';
             this.collectBtn?.classList.remove('hidden');
@@ -2757,11 +2761,43 @@ class HorrorGame {
       this.dollNoticeMsg = 'You dropped the doll! Find it again in the manor.';
     }
 
+    const bx = this.world.buildingGroup.position.x;
+    const bz = this.world.buildingGroup.position.z;
+
     if (this.deathSpot) {
-      this.playerPos.set(this.deathSpot.x, this.deathSpot.floorY + 1.68, this.deathSpot.z);
-      this.interiorFloorY = this.deathSpot.floorY;
-      this.playerYaw = this.deathSpot.yaw;
-      this.playerPitch = 0;
+      const dlx = this.deathSpot.x - bx;
+      const dlz = this.deathSpot.z - bz;
+      const diedInBlockedOrAdjacent =
+        this.deathSpot.floorY >= 4.45 && dlz > 5.2 && dlx >= -12.5 && dlx <= -1.2;
+
+      if (diedInBlockedOrAdjacent) {
+        const safeRooms = [
+          { lx: -5.5, lz: 8.0, yaw: Math.PI, doorId: 'room1' },
+          { lx: -10.5, lz: 8.0, yaw: Math.PI, doorId: 'room2' },
+          { lx: -13.5, lz: -8.0, yaw: 0, doorId: 'room3' },
+          { lx: 3.5, lz: 8.0, yaw: Math.PI, doorId: null },
+        ];
+        const pick = safeRooms[Math.floor(Math.random() * safeRooms.length)];
+        if (pick.doorId) {
+          const doorEntry = this.world.interactiveDoors?.find((d) => d.id === pick.doorId);
+          if (doorEntry && !doorEntry.opened) {
+            doorEntry.locked = false;
+            doorEntry.opened = true;
+            doorEntry.opening = false;
+            doorEntry.animProgress = 1;
+            if (doorEntry.pivot) doorEntry.pivot.rotation.y = doorEntry.openAngle;
+          }
+        }
+        this.playerPos.set(bx + pick.lx, 0.92 + 1.68, bz + pick.lz);
+        this.interiorFloorY = 0.92;
+        this.playerYaw = pick.yaw;
+        this.playerPitch = 0;
+      } else {
+        this.playerPos.set(this.deathSpot.x, this.deathSpot.floorY + 1.68, this.deathSpot.z);
+        this.interiorFloorY = this.deathSpot.floorY;
+        this.playerYaw = this.deathSpot.yaw;
+        this.playerPitch = 0;
+      }
     }
     this.stamina = 100;
     this.world.setFlashlightEnabled(this.flashlightOn);
@@ -2777,8 +2813,6 @@ class HorrorGame {
     }
     this.world.respawnPuppetInBlockedRoom();
 
-    const bx = this.world.buildingGroup.position.x;
-    const bz = this.world.buildingGroup.position.z;
     const plx = this.playerPos.x - bx;
     const plz = this.playerPos.z - bz;
     const topY = 0.92 + 3.74;
